@@ -3,7 +3,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const zlib = require('node:zlib');
 const {pathToFileURL} = require('node:url');
 const client = (...p) => path.join(__dirname, '..', '..', 'client', ...p);
 
@@ -32,8 +31,15 @@ test('customer wording helpers', async () => {
 });
 
 test('hero model file matches its header', () => {
-  const b = zlib.gunzipSync(fs.readFileSync(client('public', 'travel', 'hero-car.bin')));
-  const [bv, bi, wv, wi] = [0, 4, 8, 12].map(o => b.readUInt32LE(o));
-  assert.equal(b.length, 16 + (bv + wv) * 16 + (bi + wi) * 4);
+  const b = fs.readFileSync(client('public', 'travel', 'hero-car.glb'));
+  assert.equal(b.toString('latin1', 0, 4), 'glTF');
+  assert.equal(b.readUInt32LE(8), b.length);
+  assert.ok(b.length < 2.5e6, 'keep the homepage model small');
+  const names = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))).nodes.map(n => n.name);
+  assert.ok(names.includes('body') && names.includes('wheel'));
+  // The site CSP blocks WebAssembly and blob: fetches, so the scene avoids both.
+  const scene = fs.readFileSync(client('src', 'scene', 'vehicle.js'), 'utf8');
+  assert.match(scene, /meshoptDecoder\.js/);
+  assert.match(scene, /new TextureLoader/);
   assert.match(fs.readFileSync(client('src', 'customer', 'Info.jsx'), 'utf8'), /3dShowroom/);
 });
