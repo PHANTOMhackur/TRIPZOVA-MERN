@@ -57,6 +57,8 @@ async function boot(){
     bootFailure('Booking is not available yet. The service is running in legacy mode and online booking is disabled.');
     return;
   }
+  // Set only by the preview API, whose cars and prices are samples.
+  if (caps.demo) document.documentElement.dataset.preview = 'true';
   ReactDOM.createRoot(document.getElementById('root')).render(
     <AuthProvider>
       <App />

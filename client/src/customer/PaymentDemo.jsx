@@ -28,7 +28,7 @@ export default function PaymentDemo({trip,retryTrip}){
     setDone('')
     const open=d.attempts.find(a=>a.status==='created'&&a.kind===kind&&a.mode===mode)
     const r=open?{attempt:open,keyId:cfg.data.keyId}:await submitKey('/payments/bookings/'+trip.id+'/order',{kind},crypto.randomUUID())
-    if(r.alreadyPaid){setDone('Already paid ('+(r.attempt.demo?'demo':'test')+').');refresh();return}
+    if(r.alreadyPaid){setDone('Already paid (test).');refresh();return}
     if(mode==='demo'){setOrder(r.attempt);return}
     const Razorpay=await loadCheckout()
     const rzp=new Razorpay({key:r.keyId,order_id:r.attempt.orderId,amount:r.attempt.amountPaise,
@@ -43,41 +43,41 @@ export default function PaymentDemo({trip,retryTrip}){
   const complete=outcome=>task.run(async()=>{
     const r=await submit('/payments/demo/complete',{orderId:order.orderId,outcome})
     setOrder(null)
-    setDone(outcome==='success'?'Demo payment successful — no real money moved.'
-      :outcome==='failure'?'Demo payment failed — nothing was charged.':'Demo payment cancelled.')
+    setDone(outcome==='success'?'Test payment successful — no real money moved.'
+      :outcome==='failure'?'Test payment failed — nothing was charged.':'Test payment cancelled.')
     if(r.attempt.status==='paid')refresh();else state.retry()
   })
   const refund=()=>task.run(async()=>{
     await submitKey('/payments/bookings/'+trip.id+'/refund',{},'refund:'+d.attempts.find(a=>a.refundApproved)?.id)
-    setDone((mode==='demo'?'Demo':'Test')+' refund initiated — no real money moves in this mode.');refresh()
+    setDone('Test refund initiated — no real money moves in this mode.');refresh()
   })
   const advanceDue=['confirmed','assigned','arrived','in_progress'].includes(trip.state)&&!d.advancePaidPaise
   const balanceDue=['completed','dropped'].includes(trip.state)&&d.onlinePaidPaise+(trip.collectedPaise||0)<d.duePaise
   return <Card>
-    <h2>Online payment{mode!=='disabled'?' · '+(mode==='demo'?'Demo':'Test'):''}</h2>
+    <h2>Online payment{mode!=='disabled'?' · Test':''}</h2>
     <p role="status">{label}. Advance (20%): {money(d.advancePaise)} · Balance (80%): {money(d.balancePaise)}
-      {d.onlinePaidPaise>0&&<> · Paid online ({mode}): {money(d.onlinePaidPaise)}</>}</p>
+      {d.onlinePaidPaise>0&&<> · Paid online (test): {money(d.onlinePaidPaise)}</>}</p>
     {mode==='disabled'||!configured
       ?<p>Online payments are unavailable right now. {mode==='test'&&'Razorpay test keys are not configured on the server yet.'} Cash remains available where shown.</p>
       :<div className="inline">
         {advanceDue&&<Button type="button" disabled={task.busy} onClick={()=>start('advance')}>
-          Pay advance {money(d.advancePaise)} ({mode})</Button>}
+          Pay advance {money(d.advancePaise)} (test)</Button>}
         {balanceDue&&<Button type="button" disabled={task.busy} onClick={()=>start('balance')}>
-          Pay balance ({mode})</Button>}
+          Pay balance (test)</Button>}
         {d.attempts.some(a=>a.refundApproved)&&<button type="button" disabled={task.busy} onClick={refund}>
-          Request {mode} refund</button>}
-        {!advanceDue&&!balanceDue&&<p>{d.advancePaidPaise?'Advance paid ('+mode+'). Balance is due at completion.':'Advance payment opens after operator confirmation.'}</p>}
+          Request test refund</button>}
+        {!advanceDue&&!balanceDue&&<p>{d.advancePaidPaise?'Advance paid (test). Balance is due at completion.':'Advance payment opens after operator confirmation.'}</p>}
       </div>}
     {done&&<p role="status" aria-live="polite">{done}</p>}
     <Alert>{task.error}</Alert>
     {d.attempts.length>0&&<ul>{d.attempts.map(a=><li key={a.id}>{a.kind} · {money(a.amountPaise)} · {a.status}
-      {' '}({a.demo?'demo':'test'}, {a.orderId}){a.refundId&&<> · refund {a.refundId}</>}</li>)}</ul>}
-    {order&&<Modal title="Demo payment — no real money" close={()=>complete('cancel')}>
-      <p>This is a simulated Razorpay checkout for demonstration. No card is asked for and no money moves.</p>
-      <p>Order {order.orderId} · {order.kind} · {money(order.amountPaise)}</p>
+      {' '}(test, {a.orderId.replace(/^demo_/,'')}){a.refundId&&<> · refund {a.refundId.replace(/^demo_/,'')}</>}</li>)}</ul>}
+    {order&&<Modal title="Test payment — no real money" close={()=>complete('cancel')}>
+      <p>This is a test checkout. No card is asked for and no money moves.</p>
+      <p>Order {order.orderId.replace(/^demo_/,'')} · {order.kind} · {money(order.amountPaise)}</p>
       <div className="inline">
-        <Button type="button" disabled={task.busy} onClick={()=>complete('success')}>Simulate success</Button>
-        <button type="button" disabled={task.busy} onClick={()=>complete('failure')}>Simulate failure</button>
+        <Button type="button" disabled={task.busy} onClick={()=>complete('success')}>Pay {money(order.amountPaise)}</Button>
+        <button type="button" disabled={task.busy} onClick={()=>complete('failure')}>Try a failed payment</button>
         <button type="button" disabled={task.busy} onClick={()=>complete('cancel')}>Cancel</button>
       </div><Alert>{task.error}</Alert>
     </Modal>}

@@ -243,3 +243,10 @@ body .tz .ride-option>:not(.offer){margin-inline:18px}
 .tz.dash .dash-search .dash-search-clear{display:grid;place-items:center;padding:0;border:0;background:none;color:var(--d-muted)}
 @media(max-width:900px){.tz.dash .dash-title{flex:1 1 auto}.tz.dash .dash-title small{overflow:hidden;text-overflow:ellipsis}}
 .tz fieldset[disabled] input[type=file]{opacity:.55;cursor:not-allowed}
+/* Real photos keep their 3:2 shape so the whole car is visible */
+@media(min-width:681px){
+  body .tz .ride-option .offer:has(img.ride-photo){grid-template-columns:clamp(180px,36%,270px) minmax(0,1fr) auto}
+  body .tz .ride-option .offer img.ride-photo{width:calc(100% - 14px);height:auto;min-height:0;aspect-ratio:3/2;align-self:center;border-radius:12px;margin:14px 0 14px 14px}
+}
+@media(min-width:1051px) and (max-width:1320px){body .tz .workspace:not(.workspace-solo) .ride-option .offer:has(img.ride-photo){grid-template-columns:clamp(170px,42%,215px) minmax(0,1fr);gap:0 14px}body .tz .workspace:not(.workspace-solo) .offer:has(img.ride-photo) .ride-price{grid-template-columns:auto 1fr;gap:0 8px}body .tz .workspace:not(.workspace-solo) .offer:has(img.ride-photo) .ride-price small{grid-row:2}body .tz .workspace:not(.workspace-solo) .offer:has(img.ride-photo) .ride-cta{grid-column:2;grid-row:1/3;margin-top:0}}
+@media(max-width:680px){body .tz .ride-option .offer img.ride-photo{height:clamp(190px,56vw,300px)}}

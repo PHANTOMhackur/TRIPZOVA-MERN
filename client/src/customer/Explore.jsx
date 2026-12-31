@@ -3,7 +3,7 @@ import {Link,useLocation,useNavigate,useParams} from 'react-router-dom'
 import {Heart,Star} from 'lucide-react'
 import {useAuth} from '../context/AuthContext'
 import {Alert,Button,Card,Loader,Workspace,useRead,useTask} from './ui'
-import {submit,label,when} from './api'
+import {submit,label,keyLabel,when} from './api'
 import {Ticket} from '../Help'
 import './explore.css'
 import LocationInput from './LocationInput'
@@ -39,14 +39,14 @@ function Directory({kind,id}){
  <Stars rating={d.rating}/>
  {kind==='vehicle'?<>
  <div className="car-gallery">{d.photos.map((src,i)=><img src={src} key={src} alt={d.name+' photo '+(i+1)} loading="lazy"/>)}</div>
- <p>{[d.model,d.category,d.ac].filter(Boolean).join(' · ')}</p>
+ <p>{[d.category&&keyLabel(d.category),d.ac==='ac'?'AC':d.ac&&label(d.ac)].filter(Boolean).join(' · ')}</p>
  <p>{d.seats} passengers · {d.bags} bags</p>
  <p>{d.features.length?d.features.join(' · '):'No additional features verified.'}</p>
  <Link to={'/operators/'+d.partner}>{d.operator} →</Link>
  <p>{d.available?'Check the route and time for availability.':'Not available for booking.'}</p>
  {d.available&&<PlanLink kind={kind} id={id}>Plan with this vehicle</PlanLink>}</>:<>
  {d.city&&<p>{d.city}</p>}
- <h3>Fleet</h3>{d.fleet.map(v=><Link className="line row" key={v._id} to={'/vehicles/'+v._id}>{v.vehicleName} · {v.categoryKey} →</Link>)}
+ <h3>Fleet</h3>{d.fleet.map(v=><Link className="line row" key={v._id} to={'/vehicles/'+v._id}>{v.vehicleName} · {keyLabel(v.categoryKey)} →</Link>)}
  {d.fleet.length?<PlanLink kind={kind} id={id}>Search this operator</PlanLink>:<p>No available fleet listed.</p>}</>}
  </Card>
  <Card><h2>Verified trip reviews</h2>{!d.reviews.length&&<p role="status" className="empty-state">No published reviews.</p>}

@@ -34,7 +34,10 @@ if (isBuild) {
 export default defineConfig({
   build:{copyPublicDir:false},
   plugins: [react(),{name:'safe-public-assets',apply:'build',writeBundle({dir}){
-    cpSync('public/travel',dir+'/travel',{recursive:true});for(const f of ['logo.svg','logo-mark.svg','favicon.svg','logo-dark.svg','logo-compact.svg','app-icon.svg'])cpSync('public/'+f,dir+'/'+f)
+    cpSync('public/travel',dir+'/travel',{recursive:true});
+    // Photos for the preview's sample fleet never ship to production.
+    if(vercelEnv!=='production'&&deployTarget!=='production')cpSync('public/cars',dir+'/cars',{recursive:true});
+    for(const f of ['logo.svg','logo-mark.svg','favicon.svg','logo-dark.svg','logo-compact.svg','app-icon.svg'])cpSync('public/'+f,dir+'/'+f)
   }}],
   server: {
     port: 5173,

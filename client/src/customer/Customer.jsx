@@ -53,7 +53,7 @@ export default function Customer(){
       {['dashboard','trips','trips/:id','booking-status','records','profile','notifications'].map(path=><Route key={path} path={'/'+path} element={<Private><Trips key={pathname}/></Private>}/>)}
       <Route path="*" element={<Info key={pathname}/>}/>
     </Routes></Suspense></ErrorBoundary></div>
-    <footer><div className="wrap line"><Logo onDark/><nav aria-label="Footer"><div className="inline">{Object.entries({'/about':'About','/partners':'Partners','/terms':'Terms','/privacy':'Privacy','/cancellation-policy':'Cancellations','/contact':'Contact'}).map(([url,text])=><Link key={url} to={url}>{text}</Link>)}</div></nav></div></footer>
+    <footer><div className="wrap line"><Logo onDark/><nav aria-label="Footer"><div className="inline">{Object.entries({'/about':'About','/partners':'Partners','/terms':'Terms','/privacy':'Privacy','/cancellation-policy':'Cancellations','/contact':'Contact'}).map(([url,text])=><Link key={url} to={url}>{text}</Link>)}</div></nav></div>{document.documentElement.dataset.preview&&<div className="wrap"><small>Preview site with sample cars and prices. <a href="/cars/credits.html">Photo credits</a></small></div>}</footer>
     <nav className="dock" aria-label="Quick navigation">{[[CarFront,'/','Book'],[CalendarDays,'/dashboard','My trips'],[HelpCircle,'/help','Help'],[UserRound,'/profile','Account']].map(([Icon,to,text])=><NavLink key={to} to={to} end={to==='/'}><Icon size={19} aria-hidden="true"/>{text}</NavLink>)}</nav>
     <Help/>
   </div>

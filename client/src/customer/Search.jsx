@@ -5,7 +5,7 @@ import {useAuth} from '../context/AuthContext'
 import {Button,Loader,Card,Field,Alert,Payment,Fare,Summary,Workspace,useRead,useTask} from './ui'
 import {Stops,Filters,Compare,Passenger,RoutePreview} from './Journey'
 import {Stars} from './Explore'
-import {command,money,when,submit,get,label,place,feeTiers} from './api'
+import {command,money,when,submit,get,label,keyLabel,place,feeTiers} from './api'
 import LocationInput from './LocationInput'
 import {catalogToPlace,freeTextPlace,placeKey,placeParams,samePlace,searchLocalPlaces} from './places'
 const tabs=[['City ride',CarFront,'/'],['Outstation',Route,'/outstation'],['Airport',Plane,'/airport'],['Rentals',Clock3,'/rentals']]
@@ -32,8 +32,9 @@ function Planner({catalog,mode}){
   const [f,set]=useState(()=>({timing:'immediate',trip:'one_way',...read('search'),...(mode==='/'?{}:{timing:'scheduled',trip:mode==='/rentals'?'rental':'one_way'}),...state?.plan}))
   const [more,show]=useState(mode!=='/'||Boolean(f.kind&&f.kind!=='category')),change=k=>value=>set(s=>({...s,[k]:value}))
   const kind=f.kind||'category'
-  const options=vehicles.map(v=>[kind==='exact'?v._id:v[kind+'Key'],kind==='exact'?v.vehicleName+' · '+v._id.slice(-5):v[kind+'Key']]).filter(([v])=>v)
-  const choices=[...new Map(options)]
+  const options=vehicles.map(v=>[kind==='exact'?v._id:v[kind+'Key'],kind==='exact'?v.vehicleName+' · '+v._id.slice(-5):keyLabel(v[kind+'Key'])]).filter(([v])=>v)
+  // 'any' is offered only when the service says it accepts it.
+  const choices=[...(catalog.data?.anyVehicle&&kind==='category'&&options.length?[['any','Any vehicle']]:[]),...new Map(options)]
   const resolvePlace=(place,key)=>place||(key?(places.find(p=>p.key===key)?catalogToPlace(places.find(p=>p.key===key)):freeTextPlace(label(key))):null)
   const fromPlace=resolvePlace(f.fromPlace,f.from),toPlace=resolvePlace(f.toPlace,f.to)
   const setPlace=(field,placeField)=>place=>set(s=>({...s,[field]:place?placeKey(place):'',[placeField]:place||undefined}))
@@ -106,16 +107,16 @@ function Offers({x:original}){
   function select(v){
     if(!user)return nav('/login?redirect=/vehicles')
     task.run(async()=>{
-      const{fromPlace:fp,toPlace:tp,stopPlaces:sp,...flatReq}=request;const quote=await command('/quotes',{...flatReq,...placeParams('from',fp),...placeParams('to',tp),...(sp?.some(p=>p?.placeId)?{stopIds:sp.map(p=>p?.placeId||null)}:{}),vehicleId:v.vehicleId},user.id)
+      const{fromPlace:fp,toPlace:tp,stopPlaces:sp,...flatReq}=request;const quote=await command('/quotes',{...flatReq,...(flatReq.key==='any'?{key:v.category}:{}),...placeParams('from',fp),...placeParams('to',tp),...(sp?.some(p=>p?.placeId)?{stopIds:sp.map(p=>p?.placeId||null)}:{}),vehicleId:v.vehicleId},user.id)
       save('checkout',{actor:user.id,quote,v});nav('/booking')
     })
   }
-  return <Workspace title="Compare rides" side={<Summary><h2>{x.fromPlace?.label||label(x.from)} → {x.toPlace?.label||label(x.to)}</h2><p>{x.pickupAt?when(x.pickupAt):'As soon as available'} · {x.riders} {x.riders===1?'rider':'riders'} · {x.bags} {x.bags===1?'bag':'bags'}</p><p>{names[x.kind]}: {label(x.key)}</p><Link className="primary" to="/">Edit journey</Link></Summary>}>
+  return <Workspace title="Compare rides" side={<Summary><h2>{x.fromPlace?.label||label(x.from)} → {x.toPlace?.label||label(x.to)}</h2><p>{x.pickupAt?when(x.pickupAt):'As soon as available'} · {x.riders} {x.riders===1?'rider':'riders'} · {x.bags} {x.bags===1?'bag':'bags'}</p><p>{names[x.kind]}: {keyLabel(x.key)}</p><Link className="primary" to="/">Edit journey</Link></Summary>}>
     <Filters x={original} apply={(plan,f)=>{set('');journey(plan);filter(f);compare([])}}/>
     <Compare items={selected}/>{data?.items?.length>1&&<label className="ride-sort">Sort this page<select value={sort} onChange={e=>orderBy(e.target.value)}><option value="recommended">Original order</option><option value="low">Lowest fare</option><option value="high">Highest fare</option><option value="seats">Most seats</option></select></label>}
     <Alert>{error||task.error}</Alert>{error?<button type="button" onClick={retry}>Retry search</button>:!data?<Loader label="Loading rides"/>:<Card><h2 className="visually-hidden">Available rides</h2><p role="status">{data.items.length?data.items.length+' ride'+(data.items.length===1?'':'s')+' on this page':''}</p>
     {!data.items.length&&<p role="status" className="empty-state">{data.nextCursor?'No matches on this page. Continue to more rides.':data.reason==='OUTSIDE_SERVICE_AREA'?'No operator on this page covers all stops. Try a different pickup or destination.':'No cars available for this journey. Try another time or vehicle.'}</p>}
-    {[...data.items].sort((a,b)=>sort==='low'?a.totalPaise-b.totalPaise:sort==='high'?b.totalPaise-a.totalPaise:sort==='seats'?b.seats-a.seats:0).map(v=><article className="ride-option" key={v.vehicleId}><button type="button" className="offer line" disabled={task.busy} onClick={()=>select(v)}><RidePhoto vehicle={v}/><span className="ride-info"><b>{v.name}</b><small>{v.operator||'Operator name unavailable'} · {v.model||v.category}</small><span className="chips"><i><Users size={14} aria-hidden="true"/>{v.seats} seats</i><i><Luggage size={14} aria-hidden="true"/>{v.bags} bags</i>{v.ac&&<i>{v.ac==='ac'?'AC':label(v.ac)}</i>}{v.features.filter(f=>f.toLowerCase()!==v.ac?.toLowerCase()).map(f=><i key={f}>{label(f)}</i>)}</span></span><span className="ride-price"><strong>{money(v.totalPaise)}</strong><small>total fare</small><span className="ride-cta">Choose</span></span></button>
+    {[...data.items].sort((a,b)=>sort==='low'?a.totalPaise-b.totalPaise:sort==='high'?b.totalPaise-a.totalPaise:sort==='seats'?b.seats-a.seats:0).map(v=><article className="ride-option" key={v.vehicleId}><button type="button" className="offer line" disabled={task.busy} onClick={()=>select(v)}><RidePhoto vehicle={v}/><span className="ride-info"><b>{v.name}</b><small>{v.operator||'Operator name unavailable'} · {keyLabel(v.category||v.model)}</small><span className="chips"><i><Users size={14} aria-hidden="true"/>{v.seats} seats</i><i><Luggage size={14} aria-hidden="true"/>{v.bags} bags</i>{v.ac&&<i>{v.ac==='ac'?'AC':label(v.ac)}</i>}{v.features.filter(f=>f.toLowerCase()!==v.ac?.toLowerCase()).map(f=><i key={f}>{label(f)}</i>)}</span></span><span className="ride-price"><strong>{money(v.totalPaise)}</strong><small>total fare</small><span className="ride-cta">Choose</span></span></button>
     <Stars rating={v.rating}/><div className="inline">
     <Link to={'/vehicles/'+v.vehicleId}>Vehicle details</Link><Link to={'/operators/'+v.partner}>Operator profile</Link>
     <label className="inline"><input type="checkbox" aria-label={'Compare '+v.name} checked={selected.some(r=>r.vehicleId===v.vehicleId)} disabled={selected.length>=3&&!selected.some(r=>r.vehicleId===v.vehicleId)} onChange={e=>compare(e.target.checked?[...selected,v]:selected.filter(r=>r.vehicleId!==v.vehicleId))}/>Compare</label></div>
@@ -150,7 +151,7 @@ function Review({user}){
   return <Workspace title="Review and pay" side={<Summary><h2>{money(q.totalPaise)}</h2><p>{hold?'Vehicle held':'Quote only'} · {q.confirmation==='request'?'Partner approval required':'Instant confirmation'}</p>
     <Countdown expiresAt={hold?.expiresAt||q.expiresAt}><Button form="passengers" type="submit" disabled={task.busy||!cash}>{hold?'Submit booking':'Hold vehicle'}</Button>{!cash&&<p>{q.cashEnabled?'Select Cash under Payment method to continue.':'Cash is not available for this quote and online payment is unavailable, so this booking cannot be completed here.'}</p>}</Countdown>
     <Alert>{task.error}</Alert><Link to={q.tour?'/tours/'+q.tour.id:'/vehicles'}>Back to offers</Link></Summary>}>
-    <Card><p className="checkout-step" role="status">{hold?"3 of 3 - Confirm your booking":"2 of 3 - Check your fare"}</p><h2>{j.fromLabel||place(j.from)} &rarr; {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} · {v.name} · {v.operator||'Operator name unavailable'}</p><p>{j.kind==='exact'||!j.key?names[j.kind]:names[j.kind]+': '+label(j.key)} · {j.riders} {j.riders===1?'rider':'riders'} · {j.bags} {j.bags===1?'bag':'bags'}</p>
+    <Card><p className="checkout-step" role="status">{hold?"3 of 3 - Confirm your booking":"2 of 3 - Check your fare"}</p><h2>{j.fromLabel||place(j.from)} &rarr; {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} · {v.name} · {v.operator||'Operator name unavailable'}</p><p>{j.kind==='exact'||!j.key?names[j.kind]:names[j.kind]+': '+keyLabel(j.key)} · {j.riders} {j.riders===1?'rider':'riders'} · {j.bags} {j.bags===1?'bag':'bags'}</p>
     <RoutePreview legs={q.legs}/><Fare quote={q}/>
     {q.tour&&<p>Included: {q.tour.inclusions.join(', ')} · Excluded: {q.tour.exclusions.join(', ')}</p>}
     {/* Coupon sales control: only rendered when the server promotions flag is on (off outside test fixtures); rides-only launch keeps it hidden. */}

@@ -26,7 +26,7 @@ test('preview demo API: capabilities, catalog, login, booking, demo payment', as
   assert.equal(r.code, 200); assert.equal(r.body.inventoryMode, 'v2');
   assert.equal(r.body.paymentMode, 'demo'); assert.equal(r.body.demo, true);
   r = await call(handler, 'GET', '/catalog');
-  assert.ok(r.body.places.length >= 6); assert.equal(r.body.vehicles.length, 2);
+  assert.ok(r.body.places.length >= 6); assert.equal(r.body.vehicles.length, 15);
   r = await call(handler, 'POST', '/auth/login',
     {email: 'demo-customer@example.invalid', password: 'TripzovaDemo@2026'});
   assert.equal(r.code, 200); assert.equal(r.body.user.role, 'customer');

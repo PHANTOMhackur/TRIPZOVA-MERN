@@ -69,7 +69,15 @@ test('catalog: India-wide places with coordinates, demo vehicles kept', async ()
     const p = r.body.places.find(x => x.key === key);
     assert.ok(p && p.lat && p.lng && p.state, key);
   }
-  assert.equal(r.body.vehicles.length, 2);
+  assert.equal(r.body.vehicles.length, 15);
+  assert.equal(new Set(r.body.vehicles.map(v => v._id)).size, 15);
+  // Every sample car has a photo file with a published credit.
+  const cars = path.join(__dirname, '..', '..', 'client', 'public', 'cars');
+  const credits = require('node:fs').readFileSync(path.join(cars, 'credits.html'), 'utf8');
+  for (const v of r.body.vehicles) {
+    assert.ok(require('node:fs').existsSync(path.join(cars, v.modelKey + '.jpg')), v.modelKey);
+    assert.ok(credits.includes(v.modelKey + '.jpg'), v.modelKey);
+  }
   assert.equal(r.body.demo, true);
 });
 
@@ -79,10 +87,10 @@ test('offers: distance fare for known cities, farther costs more', async () => {
     kind: 'category', key: 'sedan', pickupAt: new Date(Date.now() + 86400000).toISOString()};
   const near = await call(handler, 'GET', '/offers' + qs({...base, from: 'indore', to: 'ujjain'}));
   assert.equal(near.code, 200);
-  assert.equal(near.body.items.length, 1);
+  assert.equal(near.body.items.length, 4);
   const item = near.body.items[0];
   assert.equal(item.demo, true);
-  assert.match(item.fareLabel, /[Dd]emo/);
+  assert.match(item.fareLabel, /estimate/);
   assert.equal(item.fareBasis, 'haversine_estimate');
   assert.ok(item.meters > 50000 && item.meters < 90000, 'Indore-Ujjain meters ' + item.meters);
   assert.ok(item.totalPaise > 14900);
@@ -105,7 +113,7 @@ test('offers: free-text small town + caller coordinates, deterministic', async (
     toLabel: 'Chhota Bazaar, District Road'};
   const a = await call(handler, 'GET', '/offers' + qs(free));
   const b = await call(handler, 'GET', '/offers' + qs(free));
-  assert.equal(a.body.items.length, 1);
+  assert.equal(a.body.items.length, 4);
   assert.equal(a.body.items[0].fareBasis, 'free_text_estimate');
   assert.ok(a.body.items[0].meters >= 8000 && a.body.items[0].meters <= 60000);
   assert.equal(a.body.items[0].totalPaise, b.body.items[0].totalPaise, 'deterministic fare');
@@ -119,7 +127,9 @@ test('offers: free-text small town + caller coordinates, deterministic', async (
     'Kochi airport-Munnar meters ' + coords.body.items[0].meters);
   // No kind/key at all still returns demo vehicles for any India pair.
   const any = await call(handler, 'GET', '/offers' + qs({from: 'jaipur', to: 'agra', riders: 2}));
-  assert.equal(any.body.items.length, 2);
+  assert.equal(any.body.items.length, 15);
+  const anyKey = await call(handler, 'GET', '/offers' + qs({from: 'jaipur', to: 'agra', riders: 2, kind: 'category', key: 'any'}));
+  assert.equal(anyKey.body.items.length, 15);
 });
 
 test('quote -> hold -> booking for Kochi airport, DEMO-0001 intact', async () => {
@@ -141,13 +151,13 @@ test('quote -> hold -> booking for Kochi airport, DEMO-0001 intact', async () =>
   const holdId = r.body.id, state2 = cookieOf(r);
   r = await call(handler, 'POST', '/bookings', {holdId}, auth + '; ' + state2);
   assert.equal(r.code, 200, JSON.stringify(r.body));
-  assert.match(r.body.bookingNumber, /^DEMO-\d{4}$/);
+  assert.match(r.body.bookingNumber, /^TZ-\d{4}$/);
   assert.equal(r.body.pickupLabel, 'Kochi Airport (COK)');
   assert.equal(r.body.dropLabel, 'Munnar');
   assert.equal(r.body.duePaise, offers.body.items[0].totalPaise);
   const state3 = cookieOf(r);
   r = await call(handler, 'GET', '/bookings', {}, auth + '; ' + state3);
-  assert.ok(r.body.items.some(b => b.bookingNumber === 'DEMO-0001'), 'seeded booking kept');
+  assert.ok(r.body.items.some(b => b.bookingNumber === 'TZ-0001'), 'seeded booking kept');
   assert.ok(r.body.items.some(b => b.pickupLabel === 'Kochi Airport (COK)'));
   // Free-text journey also completes end to end.
   const freeJourney = {fromLabel: 'Rampur Kalan', toLabel: 'Indore', trip: 'one_way',

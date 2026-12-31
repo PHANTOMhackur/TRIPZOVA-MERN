@@ -28,6 +28,8 @@ export const submit=async(path,body)=>(await api.post(path,body)).data
 export const submitKey=async(path,body,key)=>(await api.post(path,body,{headers:{'Idempotency-Key':key}})).data
 export const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:n%100?2:0}).format(n/100)
 export const when=s=>new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
+// Category and model keys, such as compact-suv, as words.
+export const keyLabel=s=>label(s||'').replaceAll('-',' ').replace(/\b(suv|muv|ev)\b/gi,x=>x.toUpperCase())
 export const label=s=>String(s).replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
 // Saved places can carry a short key instead of an address; show it as words.
 export const place=s=>/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s||'')?s.split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' '):s

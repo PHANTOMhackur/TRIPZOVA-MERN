@@ -20,8 +20,8 @@
 // Place Details for lat/lng) and price() distance with a routing API
 // (OSRM/Google Directions); keep the response shapes and demo labelling.
 // Tranche 14: demo admin/partner/driver roles. Accounts (password
-// TripzovaDemo@2026): demo-customer@, demo-partner@ (approved partner),
-// demo-driver@ and demo-admin@ example.invalid. The demo admin is
+// TripzovaDemo@2026): customer@, partner@ (approved partner), driver@ and
+// admin@ tripzova.test, plus the older demo-<role>@example.invalid names. The demo admin is
 // auto-elevated for staff scopes on login (preview only; there is no real
 // authenticator to enrol), and the staff verification form accepts the
 // demo code 123456. Seed rows for the admin/partner/driver surfaces are
@@ -32,7 +32,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {brotliCompressSync, brotliDecompressSync} from 'node:zlib';
 
 const PLACES = {
-  'surat-depot': 'Demo Depot (Surat)', 'surat-station': 'Surat Railway Station',
+  'surat-depot': 'Surat City Centre', 'surat-station': 'Surat Railway Station',
   'surat-airport': 'Surat Airport', adajan: 'Adajan', vesu: 'Vesu', athwa: 'Athwa',
   surat: 'Surat', mumbai: 'Mumbai', ahmedabad: 'Ahmedabad', vadodara: 'Vadodara', saputara: 'Saputara',
 };
@@ -51,7 +51,7 @@ const LEGS = {
 // good enough for demo fare estimates, never for navigation. Original
 // Surat keys stay first so existing journeys/defaults keep working.
 const INDIA_PLACES = [
-  ['surat-depot','Demo Depot (Surat)','Gujarat',21.1702,72.8311,'depot'],
+  ['surat-depot','Surat City Centre','Gujarat',21.1702,72.8311,'depot'],
   ['surat-station','Surat Railway Station','Gujarat',21.2049,72.8400,'station'],
   ['surat-airport','Surat Airport','Gujarat',21.1141,72.7418,'airport'],
   ['adajan','Adajan, Surat','Gujarat',21.1959,72.7933,'area'],
@@ -294,12 +294,32 @@ function suggestPlaces(q, limit = 10) {
     .slice(0, cap).map(({p}) => pub(p));
 }
 
+// Sample fleet for the preview: [name, category, model key, seats, bags,
+// Rs per km, rental base Rs, fuel, extra features]. Names are real models,
+// but the listings and prices are samples. Ids run on from ...1221, and
+// photos are /cars/<model key>.jpg (credits in public/cars/credits.html).
+const vehicleRow = i => '65f0000000000000000' + (i < 2 ? '0122' + (i + 1) : '013' + String(i).padStart(2, '0'));
 const VEHICLES = [
-  {_id: '65f000000000000000001221', vehicleName: 'Demo Sedan', categoryKey: 'sedan', modelKey: 'demo-sedan',
-   seatCapacity: 4, luggageCapacity: 2, features: ['AC', 'Demo vehicle'], perKmPaise: 1800, rentalBasePaise: 150000},
-  {_id: '65f000000000000000001222', vehicleName: 'Demo SUV', categoryKey: 'suv', modelKey: 'demo-suv',
-   seatCapacity: 6, luggageCapacity: 3, features: ['AC', 'Demo vehicle'], perKmPaise: 2400, rentalBasePaise: 220000},
-];
+  ['Maruti Suzuki Dzire', 'sedan', 'maruti-dzire', 4, 2, 18, 1500, 'cng', ['Phone charger']],
+  ['Mahindra XUV700', 'suv', 'mahindra-xuv700', 6, 3, 24, 2200, 'diesel', ['Sunroof', 'Rear AC vents']],
+  ['Hyundai Aura', 'sedan', 'hyundai-aura', 4, 2, 17, 1450, 'cng', ['Phone charger']],
+  ['Honda City', 'sedan', 'honda-city', 4, 3, 21, 1800, 'petrol', ['Rear AC vents', 'Extra legroom']],
+  ['Hyundai Verna', 'sedan', 'hyundai-verna', 4, 3, 22, 1900, 'petrol', ['Rear AC vents', 'Sunroof']],
+  ['Maruti Suzuki Wagon R', 'hatchback', 'maruti-wagon-r', 4, 1, 13, 1100, 'cng', ['Phone charger']],
+  ['Maruti Suzuki Swift', 'hatchback', 'maruti-swift', 4, 1, 14, 1200, 'petrol', ['Phone charger']],
+  ['Hyundai Creta', 'compact-suv', 'hyundai-creta', 4, 3, 22, 1950, 'petrol', ['Rear AC vents', 'Sunroof']],
+  ['Toyota Fortuner', 'suv', 'toyota-fortuner', 6, 4, 38, 4200, 'diesel', ['Leather seats', 'Rear AC vents']],
+  ['Maruti Suzuki Ertiga', 'muv', 'maruti-ertiga', 6, 3, 19, 1700, 'cng', ['Rear AC vents', 'Phone charger']],
+  ['Kia Carens', 'muv', 'kia-carens', 6, 3, 21, 1850, 'diesel', ['Rear AC vents', 'Phone charger']],
+  ['Toyota Innova Crysta', 'muv', 'toyota-innova-crysta', 7, 4, 25, 2400, 'diesel', ['Captain seats', 'Rear AC vents']],
+  ['Toyota Innova Hycross', 'muv', 'toyota-innova-hycross', 7, 4, 27, 2600, 'hybrid', ['Captain seats', 'Sunroof']],
+  ['Mercedes-Benz E-Class', 'luxury', 'mercedes-e-class', 4, 3, 75, 9000, 'diesel', ['Leather seats', 'Extra legroom']],
+  ['Force Traveller 12 seater', 'tempo-traveller', 'force-traveller', 12, 10, 30, 3800, 'diesel', ['Pushback seats', 'Music system']],
+].map(([vehicleName, categoryKey, modelKey, seatCapacity, luggageCapacity, perKm, rental, fuelType, extras], i) => ({
+  _id: vehicleRow(i), vehicleName, categoryKey, modelKey, seatCapacity, luggageCapacity, fuelType,
+  features: ['AC', ...extras], photos: ['/cars/' + modelKey + '.jpg'],
+  perKmPaise: perKm * 100, rentalBasePaise: rental * 100}));
+const OPERATOR = 'Tapti Breeze Travels';
 const PARTNER_ID = '65f000000000000000001202';
 const DRIVER_ID = '65f000000000000000001203';
 const ADMIN_ID = '65f000000000000000001204';
@@ -307,12 +327,15 @@ const CUSTOMER_ID = '65f000000000000000001201';
 const BRANCH_ID = '65f000000000000000001210';
 const BOOKING_ID = '65f000000000000000001283';
 const STAFF_SCOPES = ['access', 'operations', 'content', 'finance', 'support', 'safety', 'settings'];
-const ACCOUNTS = {
-  'demo-customer@example.invalid': {id: CUSTOMER_ID, role: 'customer', firstName: 'Demo', lastName: 'Customer', phone: '919000001201'},
-  'demo-partner@example.invalid': {id: PARTNER_ID, role: 'partner', partnerStatus: 'approved', firstName: 'Demo', lastName: 'Partner', phone: '919000001202'},
-  'demo-driver@example.invalid': {id: DRIVER_ID, role: 'driver', firstName: 'Demo', lastName: 'Driver', phone: '919000001203'},
-  'demo-admin@example.invalid': {id: ADMIN_ID, role: 'admin', firstName: 'Demo', lastName: 'Admin', phone: '919000001204'},
+const PEOPLE = {
+  customer: {id: CUSTOMER_ID, role: 'customer', firstName: 'Asha', lastName: 'Mehta', phone: '919000001201'},
+  partner: {id: PARTNER_ID, role: 'partner', partnerStatus: 'approved', firstName: 'Rohan', lastName: 'Desai', phone: '919000001202'},
+  driver: {id: DRIVER_ID, role: 'driver', firstName: 'Imran', lastName: 'Shaikh', phone: '919000001203'},
+  admin: {id: ADMIN_ID, role: 'admin', firstName: 'Neha', lastName: 'Joshi', phone: '919000001204'},
 };
+// Each role signs in as role@tripzova.test; the older demo-* names still work.
+const ACCOUNTS = Object.fromEntries(Object.entries(PEOPLE).flatMap(([role, p]) =>
+  [[role + '@tripzova.test', p], ['demo-' + role + '@example.invalid', p]]));
 const DEMO_PASSWORD = 'TripzovaDemo@2026';
 const DEMO_MFA_CODE = '123456';
 const oid = seed => createHash('sha256').update(String(seed)).digest('hex').slice(0, 24);
@@ -339,15 +362,15 @@ function price(vehicle, journey) {
     totalPaise = Math.min(totalPaise, 15000000); // demo fare cap Rs 1,50,000
   }
   return {meters, seconds, totalPaise, legs, fareBasis: basis, demo: true,
-    fareLabel: 'Demo fare estimate',
+    fareLabel: 'Fare estimate',
     breakdown: [{label: j.trip === 'rental' ? 'rental_base' : 'distance_fare', amountPaise: totalPaise}]};
 }
 function discover(kind, target) {
-  const operator = 'Demo Partner (demo vehicle)';
+  const operator = OPERATOR;
   if (kind === 'operator') return target === PARTNER_ID ? {partner: PARTNER_ID, name: operator, city: 'Surat'} : null;
   const v = VEHICLES.find(x => x._id === target);
   return v ? {partner: PARTNER_ID, name: v.vehicleName, operator, city: 'Surat', category: v.categoryKey, model: v.modelKey,
-    seats: v.seatCapacity, bags: v.luggageCapacity, features: v.features, photos: [], ac: 'ac', available: true} : null;
+    seats: v.seatCapacity, bags: v.luggageCapacity, features: v.features, photos: v.photos, ac: 'ac', available: true} : null;
 }
 function seedBooking() {
   const journey = normalizeJourney({from: 'surat-station', to: 'vesu', timing: 'scheduled', trip: 'one_way',
@@ -355,17 +378,17 @@ function seedBooking() {
     pickupAt: iso(DAY)});
   const p = price(VEHICLES[0], journey);
   return {
-    id: BOOKING_ID, _id: BOOKING_ID, bookingNumber: 'DEMO-0001',
+    id: BOOKING_ID, _id: BOOKING_ID, bookingNumber: 'TZ-0001',
     state: 'confirmed', version: 1, pickupAt: journey.pickupAt, duePaise: p.totalPaise,
     collectedPaise: 0, onlinePaidPaise: 0, advancePaidPaise: 0, paymentStatus: 'unpaid',
-    refundObligations: [], bookedVehicle: {vehicleName: 'Demo Sedan'},
+    refundObligations: [], bookedVehicle: {vehicleName: VEHICLES[0].vehicleName},
     pickup: journey.fromLabel, drop: journey.toLabel,
     pickupLabel: journey.fromLabel, dropLabel: journey.toLabel,
     fromLocation: journey.fromLocation, toLocation: journey.toLocation, demo: true,
     partner: PARTNER_ID, branch: BRANCH_ID, vehicle: VEHICLES[0]._id,
     assignmentState: 'accepted', driverId: DRIVER_ID,
     dispatchDue: iso(3600000), deadline: iso(3600000),
-    driver: {firstName: 'Demo Driver', phone: '919000001203'}, pin: '1234',
+    driver: {firstName: 'Imran Shaikh', phone: '919000001203'}, pin: '1234',
     quote: {id: oid('demo-quote'), journey, totalPaise: p.totalPaise, breakdown: p.breakdown,
       legs: p.legs, meters: p.meters, seconds: p.seconds, cashEnabled: true, confirmation: 'instant',
       expiresAt: iso(900000),
@@ -428,19 +451,19 @@ function userOf(req) {
   if (known) return {...known, email};
   const r = role === 'partner' ? 'partner' : 'customer';
   return {id: oid(email), role: r, ...(r === 'partner' ? {partnerStatus: 'pending'} : {}),
-    firstName: 'Demo', lastName: 'User', email, phone: ''};
+    firstName: 'Guest', lastName: 'User', email, phone: ''};
 }
 
 // ---- synthetic seed rows for admin/partner/driver surfaces ----------------
 // Generated per request (dates stay fresh); mutations overlay via cookie.
 const seedFleet = () => VEHICLES.map((v, i) => ({
-  _id: v._id, vehicleName: v.vehicleName, vehicleNumber: 'GJ05DEMO' + (i + 1),
+  _id: v._id, vehicleName: v.vehicleName, vehicleNumber: 'GJ05TZ' + String(i + 1).padStart(3, '0'),
   modelKey: v.modelKey, categoryKey: v.categoryKey,
-  vehicleType: v.categoryKey, fuelType: 'petrol',
+  vehicleType: v.categoryKey, fuelType: v.fuelType,
   seatCapacity: v.seatCapacity, luggageCapacity: v.luggageCapacity,
   vehicleStatus: 'active', adminApproval: 'approved', availabilityStatus: 'available',
   documentsUntil: iso(180 * DAY), branch: BRANCH_ID, partner: PARTNER_ID,
-  version: 1, vehiclePhotos: [], createdAt: iso(-30 * DAY),
+  version: 1, vehiclePhotos: v.photos, createdAt: iso(-30 * DAY),
 }));
 const seedSettlement = () => ({
   _id: '65f000000000000000001290', partner: PARTNER_ID,
@@ -457,23 +480,26 @@ const seedCancelReview = () => ({
   documentedArrival: true, arrivedAt: iso(-2 * DAY), contactAttempted: true,
   validReason: false, exemption: null, requestedBy: PARTNER_ID, decidedBy: null,
   decisionReason: null, createdAt: iso(-2 * DAY), updatedAt: iso(-2 * DAY),
-  history: [{status: 'pending', actor: PARTNER_ID, reason: 'Demo no-show report', at: iso(-2 * DAY)}],
+  history: [{status: 'pending', actor: PARTNER_ID, reason: 'No-show report', at: iso(-2 * DAY)}],
 });
 const SEEDS = {
   fleet: seedFleet,
-  branches: () => [{id: BRANCH_ID, _id: BRANCH_ID, name: 'Demo Surat branch',
-    branchCode: 'SURAT-DEMO', status: 'active', roles: ['owner'],
+  branches: () => [{id: BRANCH_ID, _id: BRANCH_ID, name: 'Surat branch',
+    branchCode: 'SURAT-01', status: 'active', roles: ['owner'],
     membership: '65f000000000000000001211', partner: PARTNER_ID, createdAt: iso(-30 * DAY)}],
-  team: () => [{_id: '65f000000000000000001212', name: 'Demo Driver', status: 'active',
+  team: () => [{_id: '65f000000000000000001212', name: 'Imran Shaikh', status: 'active',
     branch: BRANCH_ID, version: 1,
-    driver: {_id: DRIVER_ID, status: 'approved', documentsUntil: iso(180 * DAY)}}],
+    driver: {_id: DRIVER_ID, status: 'approved', documentsUntil: iso(180 * DAY)}},
+    ...['Suresh Patel', 'Mahesh Rathod', 'Farhan Pathan', 'Vikram Solanki'].map((name, i) => ({
+      _id: oid('team-' + i), name, status: 'active', branch: BRANCH_ID, version: 1,
+      driver: {_id: oid('driver-' + i), status: 'approved', documentsUntil: iso((120 + i * 30) * DAY)}}))],
   staffList: () => [{_id: '65f000000000000000001213', user: '65f000000000000000001214',
     status: 'active', branch: BRANCH_ID, createdAt: iso(-20 * DAY)}],
   shifts: () => [{_id: '65f000000000000000001215', branch: BRANCH_ID,
     start: iso(-3600000), end: iso(7 * 3600000), createdAt: iso(-DAY)}],
   docReviews: () => [{_id: '65f000000000000000001216', kind: 'partner', status: 'approved',
     createdAt: iso(-25 * DAY), documentsUntil: iso(180 * DAY),
-    decisionReason: 'Demo documents approved'}],
+    decisionReason: 'Documents approved'}],
   ledger: () => [
     {_id: '65f000000000000000001217', kind: 'earnings', amountPaise: 85500,
      booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
@@ -484,55 +510,55 @@ const SEEDS = {
   ],
   notifications: () => [
     {_id: '65f000000000000000001220', type: 'booking/confirmed', readAt: null,
-     message: 'Demo booking DEMO-0001 is confirmed.', createdAt: iso(-3600000)},
+     message: 'Booking TZ-0001 is confirmed.', createdAt: iso(-3600000)},
     {_id: '65f00000000000000000122a', type: 'settlement/due', readAt: null,
-     message: 'Demo weekly settlement statement is due.', createdAt: iso(-2 * 3600000)},
+     message: 'Weekly settlement statement is due.', createdAt: iso(-2 * 3600000)},
   ],
   cases: () => [
-    {_id: '65f000000000000000001230', kind: 'support', category: 'Demo enquiry',
+    {_id: '65f000000000000000001230', kind: 'support', category: 'Trip enquiry',
      status: 'open', priority: 'normal', version: 1, owner: CUSTOMER_ID, agent: null,
      booking: BOOKING_ID, targetAt: iso(DAY), createdAt: iso(-DAY),
      events: [{at: iso(-DAY), status: 'open', internal: false,
-       message: 'Demo support case: where is my driver?'}]},
-    {_id: '65f000000000000000001231', kind: 'safety', category: 'Demo safety report',
+       message: 'Where is my driver?'}]},
+    {_id: '65f000000000000000001231', kind: 'safety', category: 'Safety report',
      status: 'acknowledged', priority: 'high', version: 1, owner: CUSTOMER_ID, agent: null,
      booking: BOOKING_ID, targetAt: iso(DAY), createdAt: iso(-2 * DAY),
      events: [{at: iso(-2 * DAY), status: 'acknowledged', internal: false,
-       message: 'Demo safety case (synthetic, not a real incident).'}]},
+       message: 'Sample report for testing. Not a real incident.'}]},
   ],
   agreements: () => [{_id: '65f000000000000000001240', partner: PARTNER_ID, bps: 500,
-    agreementRef: 'DEMO-AGR-001', status: 'approved', author: ADMIN_ID, approver: ADMIN_ID,
-    effectiveFrom: iso(-30 * DAY), expiresAt: null, reason: 'Standard demo commission',
+    agreementRef: 'AGR-001', status: 'approved', author: ADMIN_ID, approver: ADMIN_ID,
+    effectiveFrom: iso(-30 * DAY), expiresAt: null, reason: 'Standard commission',
     createdAt: iso(-30 * DAY), updatedAt: iso(-30 * DAY),
-    history: [{status: 'approved', actor: ADMIN_ID, reason: 'Demo seed', at: iso(-30 * DAY)}]}],
+    history: [{status: 'approved', actor: ADMIN_ID, reason: 'Approved', at: iso(-30 * DAY)}]}],
   settlements: () => [seedSettlement()],
   reversals: () => [{_id: '65f000000000000000001241', booking: BOOKING_ID, partner: PARTNER_ID,
     status: 'recorded', refundedEligiblePaise: 10000, commissionReversalPaise: 500,
-    reason: 'Demo partial refund reversal', actor: ADMIN_ID,
+    reason: 'Partial refund reversal', actor: ADMIN_ID,
     createdAt: iso(-4 * DAY), updatedAt: iso(-4 * DAY)}],
   cancelReviews: () => [seedCancelReview()],
   invites: () => [{_id: '65f000000000000000001242', partner: PARTNER_ID, branch: null,
     city: 'Surat', serviceAreas: ['Surat'], status: 'approved',
-    invitedBy: ADMIN_ID, approvedBy: ADMIN_ID, reason: 'Surat demo pilot invite',
+    invitedBy: ADMIN_ID, approvedBy: ADMIN_ID, reason: 'Surat pilot invite',
     createdAt: iso(-30 * DAY), updatedAt: iso(-30 * DAY),
-    history: [{status: 'approved', actor: ADMIN_ID, reason: 'Demo seed', at: iso(-30 * DAY)}]}],
+    history: [{status: 'approved', actor: ADMIN_ID, reason: 'Approved', at: iso(-30 * DAY)}]}],
   freezes: () => [],
   declared: () => [{_id: '65f000000000000000001243', driver: DRIVER_ID,
     start: iso(-DAY), end: iso(-DAY + 4 * 3600000), kind: 'offline',
-    drivingSec: 3 * 3600, note: 'Demo declared work', version: 1,
+    drivingSec: 3 * 3600, note: 'Declared work', version: 1,
     createdAt: iso(-DAY), updatedAt: iso(-DAY)}],
   blocks: () => [],
 };
 const defaultMenu = () => ({
-  greeting: 'Hi! How can TRIPZOVA help? (demo answers)',
-  fallback: 'Demo preview: contact support for anything else.',
+  greeting: 'Hi! How can TRIPZOVA help?',
+  fallback: 'Contact support for anything else.',
   escalate: true,
   nodes: [
-    {id: 'demo-node-1', question: 'How do I book a ride?',
-     answer: 'Pick pickup and drop on the home page, choose a vehicle and confirm. Demo bookings use cash or demo payment.',
+    {id: 'help-node-1', question: 'How do I book a ride?',
+     answer: 'Pick pickup and drop on the home page, choose a vehicle and confirm. Pay with cash or a test payment.',
      parent: '', roles: ['customer', 'partner', 'driver'], enabled: true, archived: false},
-    {id: 'demo-node-2', question: 'How do I cancel?',
-     answer: 'Open your trip and choose cancel. Free cancellation up to 6 hours before pickup in the demo policy.',
+    {id: 'help-node-2', question: 'How do I cancel?',
+     answer: 'Open your trip and choose cancel. Free cancellation up to 6 hours before pickup.',
      parent: '', roles: ['customer', 'partner', 'driver'], enabled: true, archived: false},
   ],
 });
@@ -573,7 +599,7 @@ export default function handler(req, res) {
     return res.status(status).json(body);
   };
   if (process.env.VERCEL_ENV === 'production') {
-    return send(503, {code: 'DEMO_API_DISABLED', message: 'Demo API is disabled in production.'});
+    return send(503, {code: 'DEMO_API_DISABLED', message: 'This API is disabled in production.'});
   }
   const url = new URL(req.url || '/', 'http://preview.local');
   // Tranche 15 routing: vercel.json rewrites /api/v2/:path* to
@@ -646,7 +672,7 @@ export default function handler(req, res) {
   // ---- public ------------------------------------------------------------
   if (path === '/capabilities') return send(200, {
     google: false, inventory: true, apiVersion: 2, inventoryMode: 'v2',
-    policyVersion: 'demo-2026-v1', payments: true, paymentMode: 'demo',
+    policyVersion: 'preview-2026-v1', payments: true, paymentMode: 'demo',
     ownerPolicyVersion: 'owner-2026-12-30-v1', demo: true,
     scope: {rides: true, tours: false, coupons: false, rewards: false},
     safety: {monitored: false, emergencyNumber: '112'},
@@ -654,13 +680,13 @@ export default function handler(req, res) {
   if (path === '/locations/suggest' || path === '/locations') {
     return send(200, {items: suggestPlaces(query.q ?? query.query ?? '', query.limit),
       demo: true, source: 'bundled-india-dataset',
-      note: 'Demo suggestions; any Indian place can also be typed as free text.'});
+      note: 'Any Indian place can be typed as free text.'});
   }
   if (path === '/catalog') return send(200, {
     places: INDIA_PLACES.map(p => ({key: p.key, name: p.name, label: p.name,
       state: p.state, lat: p.lat, lng: p.lng, coordinates: p.coordinates, type: p.type})),
-    vehicles: VEHICLES.map(({perKmPaise, rentalBasePaise, ...v}) => v),
-    more: {vehicles: false}, cashEnabled: true, demo: true,
+    vehicles: VEHICLES.map(({perKmPaise, rentalBasePaise, photos, fuelType, ...v}) => v),
+    more: {vehicles: false}, anyVehicle: true, cashEnabled: true, demo: true,
     locations: {suggest: '/api/v2/locations/suggest?q=', freeText: true, country: 'IN'},
   });
   if (path === '/offers') {
@@ -669,13 +695,13 @@ export default function handler(req, res) {
     const journey = normalizeJourney({...query, trip: query.trip || 'one_way',
       riders: Number(query.riders || 1), bags: Number(query.bags || 0)});
     const items = VEHICLES
-      .filter(v => !query.key ? true
+      .filter(v => !query.key || query.key === 'any' ? true
         : query.kind === 'exact' ? v._id === query.key
         : query.kind === 'model' ? v.modelKey === query.key : v.categoryKey === query.key)
       .filter(v => v.seatCapacity >= journey.riders && v.luggageCapacity >= journey.bags)
       .map(v => { const p = price(v, journey); return {
-        partner: PARTNER_ID, legs: p.legs, meters: p.meters, seconds: p.seconds, photos: [],
-        rating: null, operator: 'Demo Partner (demo vehicle)', features: v.features, ac: 'AC',
+        partner: PARTNER_ID, legs: p.legs, meters: p.meters, seconds: p.seconds, photos: v.photos,
+        rating: null, operator: OPERATOR, features: v.features, ac: 'AC',
         vehicleId: v._id, name: v.vehicleName, seats: v.seatCapacity, bags: v.luggageCapacity,
         model: v.modelKey, category: v.categoryKey, totalPaise: p.totalPaise,
         currency: 'INR', breakdown: p.breakdown, demo: true, fareLabel: p.fareLabel,
@@ -689,8 +715,7 @@ export default function handler(req, res) {
     const email = String(body.email || '').trim().toLowerCase();
     if (!ACCOUNTS[email] || body.password !== DEMO_PASSWORD) {
       return send(401, {code: 'INVALID_CREDENTIALS',
-        message: 'Demo preview: use demo-customer@example.invalid, demo-partner@example.invalid, ' +
-          'demo-driver@example.invalid or demo-admin@example.invalid / TripzovaDemo@2026'});
+        message: 'Email or password is incorrect.'});
     }
     const cookies = ['tz_demo_user=' + encodeURIComponent(email) +
       '; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400'];
@@ -706,7 +731,7 @@ export default function handler(req, res) {
     if (!email) return send(422, {code: 'INVALID'});
     const role = body.role === 'partner' ? 'partner' : 'customer';
     const u = {id: oid(email), role, ...(role === 'partner' ? {partnerStatus: 'pending'} : {}),
-      firstName: body.firstName || 'Demo', lastName: body.lastName || 'User', email, phone: body.phone || ''};
+      firstName: body.firstName || 'Guest', lastName: body.lastName || 'User', email, phone: body.phone || ''};
     return send(200, {user: u},
       ['tz_demo_user=' + encodeURIComponent(email + '|' + role) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400']);
   }
@@ -714,7 +739,7 @@ export default function handler(req, res) {
     ['tz_demo_user=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
      'tz_demo_staff=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0']);
   if (path === '/auth/refresh') return user ? send(200, {ok: true}) : send(401, {code: 'UNAUTHORIZED'});
-  if (path === '/auth/forgot-password') return send(200, {message: 'Demo preview: no email is sent. Use the demo login.'});
+  if (path === '/auth/forgot-password') return send(200, {message: 'Preview site: no email is sent.'});
   if (path === '/me') return user ? send(200, {user}) : send(401, {code: 'UNAUTHORIZED'});
 
   // ---- help / support cases ----------------------------------------------
@@ -793,8 +818,8 @@ export default function handler(req, res) {
   }
 
   // ---- partner / driver operations (Operations.jsx, OwnerOpsPartner) -----
-  const profile = () => ops.profile || {displayName: 'Demo Partner',
-    businessName: 'Demo Partner (Surat)', city: 'Surat', address: 'Demo Depot, Surat',
+  const profile = () => ops.profile || {displayName: OPERATOR,
+    businessName: OPERATOR, city: 'Surat', address: 'Ring Road, Surat',
     phone: '919000001202', __v: 1};
   const calendar = () => [
     ...state.bookings.filter(b => !['cancelled', 'completed'].includes(b.state)).map(b => ({
@@ -828,7 +853,8 @@ export default function handler(req, res) {
         calendar: calendar(), ledger: coll('ledger'), summary: Object.values(summaryMap),
         totals, photosEnabled: false, more: {}, demo: true,
         rates: Object.fromEntries(coll('fleet').map(v => [v._id,
-          ops.rates[v._id] || {perKmPaise: 1800, rentalBasePaise: 150000, fixedPaise: 14900}])),
+          ops.rates[v._id] || {perKmPaise: 1800, rentalBasePaise: 150000, fixedPaise: 14900,
+            ...(({perKmPaise, rentalBasePaise} = {}) => perKmPaise && {perKmPaise, rentalBasePaise})(VEHICLES.find(x => x._id === v._id))}])),
         bookings: state.bookings.map(b => ({_id: b.id, booking: b.id,
           bookingNumber: b.bookingNumber, state: b.state, pickupAt: b.pickupAt,
           dispatchDue: b.dispatchDue, branch: b.branch, version: b.version}))});
@@ -872,7 +898,7 @@ export default function handler(req, res) {
         completed: done, cancelled: 0, grossCompletedPaise: done * 30000,
         collectedPaise: done * 30000, outstandingPaise: 0};
     });
-    return send(200, {basis: 'Demo recorded bookings by pickup month', timezone: 'Asia/Kolkata',
+    return send(200, {basis: 'Recorded bookings by pickup month', timezone: 'Asia/Kolkata',
       rating: null, months, demo: true});
   }
   if (path === '/driver/activity') {
@@ -881,7 +907,7 @@ export default function handler(req, res) {
       return {month,
         assignments: i === 5 ? state.bookings.length : 0, completed: 0};
     });
-    return send(200, {note: 'Demo assignment activity; this is not a pay calculation.',
+    return send(200, {note: 'Assignment activity; this is not a pay calculation.',
       timezone: 'Asia/Kolkata', months,
       totals: {assignments: state.bookings.length,
         completed: state.bookings.filter(b => b.state === 'completed').length}, demo: true});
@@ -908,7 +934,7 @@ export default function handler(req, res) {
   }
   if (path === '/partner/statements') {
     if (!needRole('partner', 'admin')) return;
-    if (query.csv) return sendCsv(coll('ledger'), 'demo-statements.csv');
+    if (query.csv) return sendCsv(coll('ledger'), 'statements.csv');
     return send(200, {rows: coll('ledger'), demo: true});
   }
   if (path === '/driver/declared-work' && method === 'GET') {
@@ -957,7 +983,7 @@ export default function handler(req, res) {
   }
   if (method === 'POST' && path === '/partner/branches') {
     if (!needRole('partner')) return;
-    const row = addRow('branches', {name: body.branchCode || 'Demo branch',
+    const row = addRow('branches', {name: body.branchCode || 'New branch',
       branchCode: body.branchCode || '', status: 'active', roles: ['owner'],
       membership: oid(randomUUID()), partner: PARTNER_ID});
     row.id = row._id;
@@ -965,7 +991,7 @@ export default function handler(req, res) {
   }
   if (method === 'POST' && path === '/drivers') {
     if (!needRole('partner', 'admin')) return;
-    const row = addRow('team', {name: 'Invited demo driver', status: 'invited',
+    const row = addRow('team', {name: 'Invited driver', status: 'invited',
       branch: body.branchId || BRANCH_ID, version: 1,
       driver: {_id: body.userId || oid(randomUUID()), status: 'pending', documentsUntil: null}});
     return send(200, row, [stateCookie()]);
@@ -987,8 +1013,8 @@ export default function handler(req, res) {
   }
   if (method === 'POST' && path === '/partner/fleet') {
     if (!needRole('partner', 'admin')) return;
-    const row = addRow('fleet', {vehicleName: body.vehicleName || 'Demo vehicle',
-      vehicleNumber: body.vehicleNumber || 'GJ05DEMO9', modelKey: body.modelKey || 'demo',
+    const row = addRow('fleet', {vehicleName: body.vehicleName || 'New vehicle',
+      vehicleNumber: body.vehicleNumber || 'GJ05TZ099', modelKey: body.modelKey || 'other',
       categoryKey: body.categoryKey || 'sedan', vehicleType: body.vehicleType || 'sedan',
       fuelType: body.fuelType || 'petrol',
       seatCapacity: Number(body.seatCapacity || 4),
@@ -1048,7 +1074,7 @@ export default function handler(req, res) {
     if (sub === 'verify' && method === 'POST') {
       if (String(body.code || '') !== DEMO_MFA_CODE) {
         return send(403, {code: 'INVALID_FACTOR',
-          message: 'Demo preview: the staff verification code is 123456.'});
+          message: 'Preview: the staff verification code is 123456.'});
       }
       return send(200, {staffUntil: staffUntil(), demo: true},
         ['tz_demo_staff=' + encodeURIComponent(staffUntil()) +
@@ -1058,9 +1084,9 @@ export default function handler(req, res) {
       if (body.confirm) {
         if (String(body.code || '') !== DEMO_MFA_CODE) {
           return send(403, {code: 'INVALID_FACTOR',
-            message: 'Demo preview: the staff verification code is 123456.'});
+            message: 'Preview: the staff verification code is 123456.'});
         }
-        return send(200, {codes: ['DEMO-0001', 'DEMO-0002', 'DEMO-0003'], demo: true});
+        return send(200, {codes: ['TEST-0001', 'TEST-0002', 'TEST-0003'], demo: true});
       }
       return send(200, {seed: 'DEMOSEED123456 (demo only, not a real secret)', demo: true});
     }
@@ -1085,7 +1111,7 @@ export default function handler(req, res) {
       return send(200, {policy, published: defaultPolicy(),
         revision: ops.settingsRevision, stage: ops.settingsStage, demo: true,
         history: [{revision: ops.settingsRevision, stage: ops.settingsStage,
-          createdAt: iso(-DAY), reason: 'Demo policy'}]});
+          createdAt: iso(-DAY), reason: 'Published policy'}]});
     }
     // Owner-ops collections.
     const ownerLists = {'commission-agreements': 'agreements', settlements: 'settlements',
@@ -1100,7 +1126,7 @@ export default function handler(req, res) {
     }
     if (sub === 'commission-agreements' && method === 'POST') {
       const row = addRow('agreements', {partner: body.partner, bps: Number(body.bps || 500),
-        agreementRef: body.agreementRef || 'DEMO-AGR', status: 'draft', author: user.id,
+        agreementRef: body.agreementRef || 'AGR-DRAFT', status: 'draft', author: user.id,
         approver: null, effectiveFrom: body.effectiveFrom || iso(0),
         expiresAt: body.expiresAt || null, reason: body.reason || '', history: []});
       return send(200, {...row, id: row._id}, [stateCookie()]);
@@ -1228,9 +1254,9 @@ export default function handler(req, res) {
         case 'safety': return coll('cases').filter(c => c.kind === 'safety');
         case 'jobs': return [{_id: '65f000000000000000001252', kind: 'notification',
           status: 'queued', state: 'queued', version: 1, createdAt: iso(-3600000)}];
-        case 'audit': return [{_id: '65f000000000000000001253', action: 'demo_seed',
+        case 'audit': return [{_id: '65f000000000000000001253', action: 'settings_published',
           actor: ADMIN_ID, createdAt: iso(-DAY)}];
-        case 'denials': return [{_id: '65f000000000000000001254', code: 'DEMO_DENIAL',
+        case 'denials': return [{_id: '65f000000000000000001254', code: 'FORBIDDEN',
           actor: CUSTOMER_ID, createdAt: iso(-DAY)}];
         case 'privacy': return [{_id: '65f000000000000000001255', user: CUSTOMER_ID,
           status: 'active', consent: true, createdAt: iso(-DAY)}];
@@ -1245,7 +1271,7 @@ export default function handler(req, res) {
         case 'notices': return coll('notifications');
         case 'documents': return coll('docReviews');
         case 'duplicates': return [];
-        case 'health': return [{_id: 'demo-api', status: 'ok', demo: true, createdAt: iso(0)}];
+        case 'health': return [{_id: 'preview-api', status: 'ok', demo: true, createdAt: iso(0)}];
         case 'reconcile': return [{_id: '65f000000000000000001257', state: 'completed',
           booking: BOOKING_ID, amountPaise: 4500, createdAt: iso(-3 * DAY)}];
         default: return [];
@@ -1275,7 +1301,7 @@ export default function handler(req, res) {
         r.booking === query.related || r.resourceId === query.related);
       if (query.search) rows = rows.filter(r =>
         JSON.stringify(r).toLowerCase().includes(String(query.search).toLowerCase()));
-      if (seg[0] === 'ledger' && query.csv) return sendCsv(rows, 'demo-ledger.csv');
+      if (seg[0] === 'ledger' && query.csv) return sendCsv(rows, 'ledger.csv');
       return send(200, pageOf(rows));
     }
     if (method === 'POST') {
@@ -1337,7 +1363,7 @@ export default function handler(req, res) {
     if (!quote) return send(409, {code: 'HOLD_EXPIRED'});
     const vehicle = VEHICLES.find(v => v._id === quote.vehicleId) || VEHICLES[0];
     const booking = {...seedBooking(), id: oid(randomUUID()),
-      bookingNumber: 'DEMO-' + String(state.bookings.length + 1).padStart(4, '0'),
+      bookingNumber: 'TZ-' + String(state.bookings.length + 1).padStart(4, '0'),
       pickupAt: quote.journey.pickupAt, duePaise: quote.totalPaise,
       pickup: quote.journey.fromLabel, drop: quote.journey.toLabel,
       pickupLabel: quote.journey.fromLabel, dropLabel: quote.journey.toLabel,
@@ -1392,7 +1418,7 @@ export default function handler(req, res) {
         assign: () => { booking.state = 'assigned';
           booking.assignmentState = 'accepted';
           if (body.driverId) booking.driverId = body.driverId; },
-        replacements: () => { booking.proposal = {reason: body.reason || 'Demo replacement',
+        replacements: () => { booking.proposal = {reason: body.reason || 'Replacement vehicle',
           deltaPaise: 0, vehicleId: body.vehicleId}; },
         changes: () => { if (body.pickupAt) { booking.pickupAt = body.pickupAt;
           booking.quote.journey.pickupAt = body.pickupAt; } },
@@ -1418,7 +1444,7 @@ export default function handler(req, res) {
 
   // ---- demo payments -------------------------------------------------------
   if (path === '/payments/config') return send(200, {mode: 'demo', configured: true,
-    label: 'Demo payment — no real money'});
+    label: 'Test payment — no real money'});
   const payMatch = path.match(/^\/payments\/bookings\/([a-f0-9]{24})(\/order|\/refund)?$/);
   if (payMatch) {
     if (!needUser()) return;
@@ -1457,7 +1483,7 @@ export default function handler(req, res) {
         booking.onlinePaidPaise = (booking.onlinePaidPaise || 0) + attempt.amountPaise;
         if (attempt.kind === 'advance') booking.advancePaidPaise = attempt.amountPaise;
         booking.paymentStatus = booking.onlinePaidPaise >= booking.duePaise ? 'paid' : 'advance_paid';
-        booking.events.push({sequence: booking.events.length + 1, type: 'demo_payment_paid', createdAt: iso(0)});
+        booking.events.push({sequence: booking.events.length + 1, type: 'test_payment_paid', createdAt: iso(0)});
       }
     }
     return send(200, {attempt}, [stateCookie()]);
@@ -1492,7 +1518,7 @@ export default function handler(req, res) {
     if (!needUser()) return;
     const b = state.bookings.find(x => x.id === tripMatch[1]);
     if (!b) return send(404, {code: 'NOT_FOUND'});
-    if (tripMatch[2]) return send(200, {document: 'Demo booking summary. Not a tax invoice or payment receipt.',
+    if (tripMatch[2]) return send(200, {document: 'Booking summary. Not a tax invoice or payment receipt.',
       booking: b.bookingNumber, status: b.state, currency: 'INR', journey: b.quote.journey, duePaise: b.duePaise});
     return send(200, {share: null, review: null, passenger: null, cases: [], casesMore: false, editSeconds: 0, demo: true});
   }
