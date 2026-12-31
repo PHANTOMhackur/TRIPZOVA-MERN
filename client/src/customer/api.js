@@ -29,6 +29,16 @@ export const submitKey=async(path,body,key)=>(await api.post(path,body,{headers:
 export const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:n%100?2:0}).format(n/100)
 export const when=s=>new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 export const label=s=>String(s).replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
+// Saved places can carry a short key instead of an address; show it as words.
+export const place=s=>/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s||'')?s.split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' '):s
+export const count=(n,one)=>n+' '+one+(Number(n)===1?'':'s')
+export function duration(minutes){
+  const h=Math.floor(minutes/60),m=minutes%60
+  return [h&&count(h,'hour'),(m||!h)&&count(m,'minute')].filter(Boolean).join(' ')
+}
+// Fee tiers, longest notice first, as sentences a customer can follow.
+export const feeTiers=tiers=>[...tiers].sort((a,b)=>b.minSec-a.minSec).map((t,i,all)=>({...t,
+  text:t.minSec>0?duration(t.minSec/60)+' or more before pickup':i?'Less than '+duration(all[i-1].minSec/60)+' before pickup':'Any time before pickup'}))
 export function message(e){
   if(e.message==='otp')return 'Mobile verification failed. Check the number or request another code.'
   if(!e.response)return e.message==='unknown'?'The server may have received this request. Retry to check it before continuing.':'Connection interrupted. Check your network and try again.'

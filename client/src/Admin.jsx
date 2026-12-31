@@ -91,7 +91,7 @@ function Actions({name,row,refresh}){
      refresh()
    })
  }}>
- <select name="action" required defaultValue="" aria-label={"Action for record "+row._id}><option value="">Choose action</option>{choices.map(x=><option key={x}>{x}</option>)}</select>
+ <select name="action" required defaultValue="" aria-label={"Action for record "+row._id}><option value="">Choose action</option>{choices.map(x=><option key={x} value={x}>{label(x)}</option>)}</select>
  {choices[0]==='approve'?<><label>Documents valid until<input required name="documentsUntil" type="datetime-local"/></label>
  {name==='drivers'&&<><label>Branch ID<input name="branchId" required/></label><label>Reviewed person reference<input name="verifiedPersonRef" required/></label></>}<label>Review reason<input name="reason" required maxLength={180}/></label></>:<label>Reason<input name="reason" required maxLength={200}/></label>}
  <button type="submit" disabled={task.busy}>Confirm</button><Alert>{task.error}</Alert></form>
@@ -106,6 +106,7 @@ function RecordId({value}){
 function Cell({k,v}){
  if(v==null)return '—'
  if(k.endsWith('Paise'))return <span className="money">{money(v)}</span>
+ if(Array.isArray(v)&&v.every(x=>typeof x!=='object'))return v.map(label).join(', ')||'None'
  if(typeof v==='object')return <pre>{JSON.stringify(v,null,2)}</pre>
  const text=String(v)
  if(/^[0-9a-f]{24}$/.test(text))return <RecordId value={text}/>

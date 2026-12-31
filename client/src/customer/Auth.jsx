@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {Link,Navigate,useNavigate,useSearchParams} from 'react-router-dom'
 import {useAuth} from '../context/AuthContext'
 import {roleHome} from '../utils/auth'
-import {Alert,Button,Field,Logo,Loader,useTask,useRead} from './ui'
+import {Alert,Button,Field,PasswordField,Logo,Loader,useTask,useRead} from './ui'
 import {submit} from './api'
 const titles={login:'Welcome back',register:'Create account','google-account-type':'Choose account type','forgot-password':'Recover account','reset-password':'Set new password'}
 const widgetId=import.meta.env.VITE_MSG91_WIDGET_ID,tokenAuth=import.meta.env.VITE_MSG91_TOKEN_AUTH
@@ -58,7 +58,7 @@ export default function Auth({mode}){
     {signup&&partner&&<><Field title="City" name="city" autoComplete="address-level2"/><Field title="Business address" name="address" autoComplete="street-address"/></>}
     {reset&&<Field title="Reset code from email" name="token" autoComplete="one-time-code"/>}
     {(mode==='register'||forgot||login&&!phoneMode)&&<Field title="Email" name="email" type="email" autoComplete="email"/>}
-    {(mode==='register'||reset||login&&!phoneMode)&&<Field title="Password" name="password" type="password" minLength={login?1:8} autoComplete={login?'current-password':'new-password'}/>}
+    {(mode==='register'||reset||login&&!phoneMode)&&<PasswordField key={mode} minLength={login?1:8} autoComplete={login?'current-password':'new-password'}/>}
     {phoneMode&&<><Field title="Mobile number" name="phone" readOnly={sent} type="tel" autoComplete="tel" inputMode="tel" pattern="([+]?91)?[6-9][0-9]{9}" placeholder="10-digit mobile number"/><div id="msg91-captcha"/>
       {sent&&<><Field title="Verification code" name="code" autoComplete="one-time-code" inputMode="numeric"/><button type="button" onClick={()=>task.run(async()=>{await otp('retryOtp',11);notify('A new code has been requested.')})}>Resend code</button></>}
       {(!widgetId||!tokenAuth)&&<Alert>Mobile verification is not configured on this site.</Alert>}</>}

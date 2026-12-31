@@ -4,12 +4,12 @@ import {MapPin,ChevronUp,ChevronDown,Trash2} from 'lucide-react'
 import {Alert,Card,Fare,useRead,useTask} from './ui'
 import LocationInput from './LocationInput'
 import {catalogToPlace,freeTextPlace,placeKey,reverseGeocode} from './places'
-import {submit,money} from './api'
+import {submit,money,place} from './api'
 import {useAuth} from '../context/AuthContext'
 
 export function RoutePreview({legs=[]}){
  if(!legs.length)return null
- return <ol className="route-preview" aria-label="Route legs">{legs.map((l,i)=><li key={i}><b>{l.from} → {l.to}</b><small>{l.distanceMeters/1000} km · {Math.ceil(l.seconds/60)} min driving</small></li>)}</ol>
+ return <ol className="route-preview" aria-label="Route legs">{legs.map((l,i)=><li key={i}><b>{place(l.from)} → {place(l.to)}</b><small>{l.distanceMeters/1000} km · {Math.ceil(l.seconds/60)} min driving</small></li>)}</ol>
 }
 export function Stops({f,set,places}){
  const stops=f.stops||[],stopPlaces=f.stopPlaces||[],{user}=useAuth(),task=useTask()

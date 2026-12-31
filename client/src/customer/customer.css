@@ -268,7 +268,7 @@
 .tz nav.expanded a,.tz nav.expanded button{justify-content:flex-start;border-bottom:1px solid var(--line);border-radius:0;padding-inline:4px}
 .tz nav.expanded button{margin-top:8px}
 /* Guest workspace (help/about/offers) has no account rail. */
-.tz .workspace-solo{grid-template-columns:minmax(0,1fr)}
+.tz .workspace.workspace-solo{grid-template-columns:minmax(0,1fr)}
 .tz aside{scroll-padding-inline:16px}
 /* Records filter form: fields stretched full-width at desktop. */
 .tz .record-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;align-items:end}

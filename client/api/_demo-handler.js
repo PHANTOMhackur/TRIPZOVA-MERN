@@ -373,6 +373,13 @@ function seedBooking() {
     events: [{sequence: 1, type: 'booking_confirmed', createdAt: iso(0)}],
   };
 }
+// Last six calendar months in India time. Counts whole months from the 1st,
+// so the 29th-31st cannot skip or repeat one.
+export function lastMonths(now = Date.now(), n = 6) {
+  const ist = new Date(now + 330 * 60000);
+  return Array.from({length: n}, (_, i) =>
+    new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - (n - 1 - i), 1)).toISOString().slice(0, 7));
+}
 function parseCookies(req) {
   const out = {};
   for (const part of String(req.headers?.cookie || '').split(';')) {
@@ -468,11 +475,11 @@ const SEEDS = {
     createdAt: iso(-25 * DAY), documentsUntil: iso(180 * DAY),
     decisionReason: 'Demo documents approved'}],
   ledger: () => [
-    {_id: '65f000000000000000001217', kind: 'earnings', amountPaise: 28500,
+    {_id: '65f000000000000000001217', kind: 'earnings', amountPaise: 85500,
      booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
-    {_id: '65f000000000000000001218', kind: 'commission', amountPaise: -1500,
+    {_id: '65f000000000000000001218', kind: 'commission', amountPaise: -4500,
      booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
-    {_id: '65f000000000000000001219', kind: 'cash', amountPaise: 30000,
+    {_id: '65f000000000000000001219', kind: 'cash', amountPaise: 90000,
      booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
   ],
   notifications: () => [
@@ -811,7 +818,10 @@ export default function handler(req, res) {
         s.count += 1; s.outstanding += Math.max(0, (b.duePaise || 0) - (b.collectedPaise || 0));
         s.cash += b.reportedCash || 0;
       }
-      const totals = {earnings: 28500, commission: 1500, net_pending: 4500, cash: 30000,
+      // The seeded statement: three completed cash trips, commission still owed.
+      summaryMap.completed = summaryMap.completed || {_id: 'completed', count: 0, outstanding: 0, cash: 0};
+      summaryMap.completed.count += 3; summaryMap.completed.cash += 90000;
+      const totals = {earnings: 85500, commission: 4500, net_pending: -4500, cash: 90000,
         refund_due: 0, adjustment: 0, settlement_adjustment: 0};
       return send(200, {onboarding: false, profile: profile(), branches: coll('branches'),
         staffList: coll('staffList'), reviews, team: coll('team'), fleet: coll('fleet'),
@@ -855,19 +865,20 @@ export default function handler(req, res) {
   }
   if (path === '/partner/analytics') {
     if (!needRole('partner', 'admin')) return;
-    const months = Array.from({length: 6}, (_, i) => {
-      const d = new Date(); d.setMonth(d.getMonth() - (5 - i));
-      return {month: d.toISOString().slice(0, 7), bookings: i === 5 ? state.bookings.length : 0,
-        completed: 0, cancelled: 0, grossCompletedPaise: 0, collectedPaise: 0, outstandingPaise: 0};
+    const statementMonth = lastMonths(Date.now() - 10 * DAY, 1)[0];
+    const months = lastMonths().map((month, i) => {
+      const done = month === statementMonth ? 3 : 0;
+      return {month, bookings: done + (i === 5 ? state.bookings.length : 0),
+        completed: done, cancelled: 0, grossCompletedPaise: done * 30000,
+        collectedPaise: done * 30000, outstandingPaise: 0};
     });
     return send(200, {basis: 'Demo recorded bookings by pickup month', timezone: 'Asia/Kolkata',
       rating: null, months, demo: true});
   }
   if (path === '/driver/activity') {
     if (!needRole('driver', 'admin')) return;
-    const months = Array.from({length: 6}, (_, i) => {
-      const d = new Date(); d.setMonth(d.getMonth() - (5 - i));
-      return {month: d.toISOString().slice(0, 7),
+    const months = lastMonths().map((month, i) => {
+      return {month,
         assignments: i === 5 ? state.bookings.length : 0, completed: 0};
     });
     return send(200, {note: 'Demo assignment activity; this is not a pay calculation.',
@@ -1248,7 +1259,7 @@ export default function handler(req, res) {
             {_id: 'driver', total: 1}, {_id: 'admin', total: 1}]),
           group([{_id: 'active', total: coll('fleet').length}]),
           group([{_id: 'confirmed', total: state.bookings.length}]),
-          group([{_id: 'commission', total: 1500}, {_id: 'earnings', total: 28500}]),
+          group([{_id: 'commission', total: 4500}, {_id: 'earnings', total: 85500}]),
           group([{_id: 'open', total: coll('cases').filter(c => c.status !== 'resolved').length}]),
           group([{_id: 'queued', total: 1}]),
           group([{_id: 'published', total: 0}]),

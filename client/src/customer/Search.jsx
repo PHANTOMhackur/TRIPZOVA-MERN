@@ -5,7 +5,7 @@ import {useAuth} from '../context/AuthContext'
 import {Button,Loader,Card,Field,Alert,Payment,Fare,Summary,Workspace,useRead,useTask} from './ui'
 import {Stops,Filters,Compare,Passenger,RoutePreview} from './Journey'
 import {Stars} from './Explore'
-import {command,money,when,submit,get,label} from './api'
+import {command,money,when,submit,get,label,place,feeTiers} from './api'
 import LocationInput from './LocationInput'
 import {catalogToPlace,freeTextPlace,placeKey,placeParams,samePlace,searchLocalPlaces} from './places'
 const tabs=[['City ride',CarFront,'/'],['Outstation',Route,'/outstation'],['Airport',Plane,'/airport'],['Rentals',Clock3,'/rentals']]
@@ -110,7 +110,7 @@ function Offers({x:original}){
       save('checkout',{actor:user.id,quote,v});nav('/booking')
     })
   }
-  return <Workspace title="Compare rides" side={<Summary><h2>{x.fromPlace?.label||label(x.from)} → {x.toPlace?.label||label(x.to)}</h2><p>{x.pickupAt?when(x.pickupAt):'As soon as available'} · {x.riders} {x.riders===1?'rider':'riders'} · {x.bags} {x.bags===1?'bag':'bags'}</p><p>{names[x.kind]} · {label(x.key)}</p><Link className="primary" to="/">Edit journey</Link></Summary>}>
+  return <Workspace title="Compare rides" side={<Summary><h2>{x.fromPlace?.label||label(x.from)} → {x.toPlace?.label||label(x.to)}</h2><p>{x.pickupAt?when(x.pickupAt):'As soon as available'} · {x.riders} {x.riders===1?'rider':'riders'} · {x.bags} {x.bags===1?'bag':'bags'}</p><p>{names[x.kind]}: {label(x.key)}</p><Link className="primary" to="/">Edit journey</Link></Summary>}>
     <Filters x={original} apply={(plan,f)=>{set('');journey(plan);filter(f);compare([])}}/>
     <Compare items={selected}/>{data?.items?.length>1&&<label className="ride-sort">Sort this page<select value={sort} onChange={e=>orderBy(e.target.value)}><option value="recommended">Original order</option><option value="low">Lowest fare</option><option value="high">Highest fare</option><option value="seats">Most seats</option></select></label>}
     <Alert>{error||task.error}</Alert>{error?<button type="button" onClick={retry}>Retry search</button>:!data?<Loader label="Loading rides"/>:<Card><h2 className="visually-hidden">Available rides</h2><p role="status">{data.items.length?data.items.length+' ride'+(data.items.length===1?'':'s')+' on this page':''}</p>
@@ -150,7 +150,7 @@ function Review({user}){
   return <Workspace title="Review and pay" side={<Summary><h2>{money(q.totalPaise)}</h2><p>{hold?'Vehicle held':'Quote only'} · {q.confirmation==='request'?'Partner approval required':'Instant confirmation'}</p>
     <Countdown expiresAt={hold?.expiresAt||q.expiresAt}><Button form="passengers" type="submit" disabled={task.busy||!cash}>{hold?'Submit booking':'Hold vehicle'}</Button>{!cash&&<p>{q.cashEnabled?'Select Cash under Payment method to continue.':'Cash is not available for this quote and online payment is unavailable, so this booking cannot be completed here.'}</p>}</Countdown>
     <Alert>{task.error}</Alert><Link to={q.tour?'/tours/'+q.tour.id:'/vehicles'}>Back to offers</Link></Summary>}>
-    <Card><p className="checkout-step" role="status">{hold?"3 of 3 - Confirm your booking":"2 of 3 - Check your fare"}</p><h2>{j.fromLabel||j.from} &rarr; {j.toLabel||j.to}</h2><p>{when(j.pickupAt)} · {v.name} · {v.operator||'Operator name unavailable'}</p><p>{names[j.kind]} · {j.riders} {j.riders===1?'rider':'riders'} · {j.bags} {j.bags===1?'bag':'bags'}</p>
+    <Card><p className="checkout-step" role="status">{hold?"3 of 3 - Confirm your booking":"2 of 3 - Check your fare"}</p><h2>{j.fromLabel||place(j.from)} &rarr; {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} · {v.name} · {v.operator||'Operator name unavailable'}</p><p>{j.kind==='exact'||!j.key?names[j.kind]:names[j.kind]+': '+label(j.key)} · {j.riders} {j.riders===1?'rider':'riders'} · {j.bags} {j.bags===1?'bag':'bags'}</p>
     <RoutePreview legs={q.legs}/><Fare quote={q}/>
     {q.tour&&<p>Included: {q.tour.inclusions.join(', ')} · Excluded: {q.tour.exclusions.join(', ')}</p>}
     {/* Coupon sales control: only rendered when the server promotions flag is on (off outside test fixtures); rides-only launch keeps it hidden. */}
@@ -166,7 +166,7 @@ function Review({user}){
     }}><label>Coupon<input value={coupon} autoComplete="off" onChange={e=>code(e.target.value)}/></label><button type="submit" disabled={task.busy}>{coupon?'Apply coupon':'Continue without offer'}</button></form>}
     <Payment cash={q.cashEnabled} checked={cash} onChange={()=>choose(true)}/></Card>
     <form id="passengers" onSubmit={e=>{e.preventDefault();if(cash)task.run(next)}}><Passenger value={passenger} set={details}/></form>
-    <Card><h3>Cancellation fees</h3>{q.cancellation.slice().reverse().map(t=><p key={t.minSec}>At least {t.minSec/60} minutes before pickup: {money(t.feePaise)}</p>)}<Link to="/cancellation-policy">How refunds work</Link></Card>
+    <Card><h3>Cancellation fees</h3>{feeTiers(q.cancellation).map(t=><p key={t.minSec}>{t.text}: {money(t.feePaise)}</p>)}<Link to="/cancellation-policy">How refunds work</Link></Card>
   </Workspace>
 }
 export default function Search(){

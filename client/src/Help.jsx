@@ -1,7 +1,7 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Attachments} from './Controls'
 import {MessageCircle} from 'lucide-react'
-import {Link} from 'react-router-dom'
+import {Link,useLocation} from 'react-router-dom'
 import {useAuth} from './context/AuthContext'
 import {Modal,Alert,Loader,Card,Field,useTask,useRead} from './customer/ui'
 import {submit,when} from './customer/api'
@@ -83,7 +83,8 @@ function Panel({user}){
 }
 import {LogoMark} from './components/Logo'
 export default function Help(){
- const {user}=useAuth(),[open,set]=useState(false)
+ const {user}=useAuth(),[open,set]=useState(false),{pathname}=useLocation()
+ useEffect(()=>set(false),[pathname])
  return <><button type="button" className="bubble" aria-label="Open support" aria-haspopup="dialog" aria-expanded={open} onClick={()=>set(true)}><MessageCircle/></button>
  {open&&<Modal title="How can we help?" close={()=>set(false)}><div className="support-brand"><LogoMark size={28}/> Tripzova support</div><Panel key={user?.id||'guest'} user={user}/></Modal>}</>
 }

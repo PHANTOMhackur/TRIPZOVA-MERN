@@ -1,6 +1,6 @@
 import {useEffect,useState,useRef,useId} from 'react'
 import {Link,NavLink} from 'react-router-dom'
-import {X,ShieldCheck,Banknote} from 'lucide-react'
+import {X,ShieldCheck,Banknote,Eye,EyeOff} from 'lucide-react'
 import Logo, {LogoMark} from '../components/Logo.jsx'
 export {Logo, LogoMark}
 import {get,message,money,label} from './api'
@@ -45,6 +45,11 @@ export function Modal({title,close,children}){
 // type="submit" explicitly (every current call site does).
 export const Button=({children,type='button',...props})=><button type={type} className="primary" {...props}>{children}</button>
 export const Field=({title,...props})=><label>{title}<input required {...props}/></label>
+export function PasswordField(props){
+  const [shown,show]=useState(false),Icon=shown?EyeOff:Eye
+  return <div className="password-field"><Field title="Password" name="password" {...props} type={shown?'text':'password'}/>
+    <button type="button" className="icon" aria-pressed={shown} aria-label="Show password" onClick={()=>show(!shown)}><Icon size={20} aria-hidden="true"/></button></div>
+}
 export const Card=({children,dark=false})=><section className={'box'+(dark?' dark':'')}>{children}</section>
 export function Payment({cash,checked,onChange}){
   return <fieldset><legend>Payment method</legend>{cash&&<label className="inline"><input type="radio" name="pay" checked={checked} onChange={onChange}/><Banknote aria-hidden="true"/>Cash</label>}<label className="inline"><input type="radio" name="pay" disabled aria-describedby="pay-online-note"/><span id="pay-online-note">Online payments unavailable</span></label></fieldset>

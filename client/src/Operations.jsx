@@ -6,7 +6,7 @@ import {useState,useEffect,useId} from 'react'
 import {Link,Navigate,useLocation} from 'react-router-dom'
 import {useAuth} from './context/AuthContext'
 import {Button,Card,Field,Loader,Alert,Modal,Fare,useRead,useTask} from './customer/ui'
-import {command,label,money,when,submit} from './customer/api'
+import {command,count as plural,label,money,place,when,submit} from './customer/api'
 import {ArrowUpRight,Activity,BarChart3,Bell,BookOpen,CalendarDays,CarFront,CircleUser,Clock,FileText,HandCoins,History as HistoryIcon,LayoutGrid,LifeBuoy,PenLine,RefreshCw,Route,Users,Wallet} from 'lucide-react'
 import DashboardShell from './dashboard/DashboardShell'
 import './ops.css'
@@ -43,6 +43,9 @@ function Rows({items,render,empty='No records yet.'}){
  {rows.slice(start,start+10).map((i,k)=><div className="row" key={i._id||start+k}>{render(i)}</div>)}
  <div className="inline">{start>0&&<button type="button" onClick={()=>page(start-10)}>Previous</button>}{start+10<rows.length&&<button type="button" onClick={()=>page(start+10)}>Next</button>}</div></Card>
 }
+// Form labels for the API's field names. Money is typed in rupees and sent in paise.
+const fieldNames={branchId:'Branch',userId:'User ID',driverId:'Driver',vehicleId:'Vehicle',vehicleNumber:'Registration number',modelKey:'Vehicle model',categoryKey:'Vehicle category',pin:'Pickup PIN'}
+const fieldLabel=(k,t)=>fieldNames[k]||label(k.replace(/Paise$/,'').replace(/[A-Z]/g,m=>' '+m.toLowerCase()))+(t==='money'?' (₹)':'')
 function Action({name,path,body={},fields={},defaults={},refresh,onResult}){
  const [open,set]=useState(false),task=useTask(),{user}=useAuth()
  const blocked=Object.values(fields).some(t=>Array.isArray(t)&&!t.length)
@@ -50,12 +53,12 @@ function Action({name,path,body={},fields={},defaults={},refresh,onResult}){
  e.preventDefault()
  const x={...open.body}
  for(const [k,v] of new FormData(e.currentTarget)){
- x[k]=fields[k]==='number'?Number(v):fields[k]==='datetime-local'?new Date(v).toISOString():v.trim()
+ x[k]=fields[k]==='number'?Number(v):fields[k]==='money'?Math.round(Number(v)*100):fields[k]==='datetime-local'?new Date(v).toISOString():v.trim()
  }
  task.run(async()=>{const r=await command(open.path,x,user.id);if(r.denied){task.warn('Verification failed');return}set(false);onResult?.(r);refresh()})
  }}>
- {Object.entries(fields).map(([k,t])=><label key={k}>{label(k.replace(/[A-Z]/g,m=>' '+m.toLowerCase()))}
- {Array.isArray(t)?<select name={k} required defaultValue={defaults[k]||''}><option value="">Choose</option>{t.map(v=><option key={v.id||v} value={v.id||v}>{v.name||v}</option>)}</select>:<input name={k} type={t} required defaultValue={defaults[k]} maxLength={300} {...(t==='number'?{inputMode:'numeric'}:t==='password'?{inputMode:'numeric',autoComplete:'one-time-code'}:t==='tel'?{autoComplete:'tel'}:{})}/>}</label>)}
+ {Object.entries(fields).map(([k,t])=><label key={k}>{fieldLabel(k,t)}
+ {Array.isArray(t)?<select name={k} required defaultValue={defaults[k]||''}><option value="">Choose</option>{t.map(v=><option key={v.id||v} value={v.id||v}>{v.name||v}</option>)}</select>:<input name={k} type={t==='money'?'number':t} required defaultValue={defaults[k]} maxLength={300} {...(t==='money'?{inputMode:'decimal',min:0,step:.01}:t==='number'?{inputMode:'numeric'}:t==='password'?{inputMode:'numeric',autoComplete:'one-time-code'}:t==='tel'?{autoComplete:'tel'}:{})}/>}</label>)}
  {blocked&&<p role="status">No eligible option is available for this action right now, so it cannot be submitted.</p>}<Alert>{task.error}</Alert><Button type="submit" disabled={task.busy||blocked}>{task.busy?'Working…':'Confirm '+name.toLowerCase()}</Button></form></Modal>}</>
 }
 const time='datetime-local',reason={reason:'text'},interval={start:time,end:time}
@@ -69,7 +72,7 @@ function Detail({id,d,partner,refresh}){
  if(!partner&&b.state==='completed')return <Card><h2>Completed assignment</h2>{b.bookingNumber} / {when(b.completedAt)}</Card>
  const j=b.quote.journey,s=b.state
  const act=(name,key,fields)=><Action name={name} path={'/bookings/'+id+'/'+key} fields={fields} body={{expectedVersion:b.version}} onResult={r=>{if(r?.returnConflict)setConflict(r)}} refresh={()=>{retry();refresh()}}/>
- return <><Card dark><small>{b.bookingNumber} / {label(s)}</small><h2>{j.from} to {j.to}</h2><p>{when(j.pickupAt)} / {b.bookedVehicle?.vehicleName}</p><p>{j.riders} passengers, {j.bags} bags</p>
+ return <><Card dark><small>{b.bookingNumber} / {label(s)}</small><h2>{j.fromLabel||place(j.from)} to {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} / {b.bookedVehicle?.vehicleName}</p><p>{plural(j.riders,'passenger')}, {plural(j.bags,'bag')}</p>
  <Deadline at={s==='requested'?b.dispatchDue:b.assignmentState==='offered'?b.deadline:null}/></Card>
  {(conflict||b.returnConflict)&&<Card><Alert>Return conflict: the vehicle/driver ready time overlaps the next commitment. An operations exception case{(conflict?.exceptionCase||b.exceptionCase)?' ('+(conflict?.exceptionCase||b.exceptionCase)+')':''} was raised for manual dispatch review. The next trip has not been auto-released or reassigned; check Help/support cases and do not promise the next pickup time until dispatch confirms.</Alert></Card>}
  <Card><h2>Trip controls</h2>
@@ -85,7 +88,7 @@ function Detail({id,d,partner,refresh}){
  {s==='assigned'&&b.assignmentState==='accepted'&&act('Arrived at pickup','arrive')}
  {s==='arrived'&&act('Verify PIN and start','start',{pin:'password'})}
  {s==='in_progress'&&act('Reached destination','drop',{evidence:'text'})}
- {s==='dropped'&&!b.reportedCash&&act('Report cash','cash',{amountPaise:'number'})}</>}
+ {s==='dropped'&&!b.reportedCash&&act('Report cash','cash',{amountPaise:'money'})}</>}
  {!b.delegated&&s==='dropped'&&(!b.reportedCash||b.collectedPaise===b.reportedCash)&&act('Complete trip','complete')}</div>
  <p>Due {money(b.duePaise)} / reported {money(b.reportedCash||0)} / acknowledged {money(b.collectedPaise||0)}{b.onlinePaidPaise>0&&<> / paid online {money(b.onlinePaidPaise)}, collect at most {money(Math.max(0,b.duePaise-b.onlinePaidPaise))} in cash</>}</p>
  {b.pickupDetails&&<p>Pickup: {b.pickupDetails.instructions} · Requirements: {b.pickupDetails.requirements}</p>}
@@ -93,6 +96,10 @@ function Detail({id,d,partner,refresh}){
  {partner&&['assigned','arrived'].includes(s)&&<CancellationReviewAction id={id} booking={b} refresh={()=>{retry();refresh()}}/>}
  <Card><Fare quote={b.quote}/></Card>
  <Rows items={b.events} render={e=><>{label(e.type)} / {when(e.createdAt)}</>}/></>
+}
+function Rates({rates}){
+ const rows=Object.entries(rates||{}).filter(([,v])=>v!=null&&typeof v!=='object')
+ return rows.length?rows.map(([k,v])=><div className="line" key={k}><span>{fieldLabel(k)}</span><b>{k.endsWith('Paise')?money(v):String(v)}</b></div>):<p>Not configured</p>
 }
 function Overview({d,partner,root}){
  const {user}=useAuth()
@@ -206,11 +213,11 @@ export default function Operations(){
  if(page==='drivers')return <>{action('Invite verified driver','/drivers',{branchId:branches,userId:'text'})}<Rows empty="No drivers in your branches yet." items={d.team} render={m=><><b>{m.name}</b> / {m.status} / {m.driver?.status}<p>Documents: {m.driver?.documentsUntil?when(m.driver.documentsUntil):'Not verified'}</p>{m.status==='suspended'&&action('Reinstate','/partner/drivers/'+m.driver._id+'/reinstate',reason,{branchId:m.branch,expectedVersion:m.version})}{m.status==='active'&&action('Suspend','/partner/drivers/'+m.driver._id+'/suspend',{}, {branchId:m.branch,expectedVersion:m.version})}</>}/></>
  if(page==='vehicles')return <>{action('Register vehicle','/partner/fleet',{branchId:branches,vehicleNumber:'text',...withCategories(d.vehicleCategories)})}<Rows empty="No vehicles registered yet." items={d.fleet} render={v=>{
  const base='/partner/fleet/'+v._id+'/',version={expectedVersion:v.version}
- return <><b>{v.vehicleName} / {v.vehicleNumber}</b><p>{v.vehicleStatus} / {v.adminApproval} / {v.seatCapacity} seats / {v.luggageCapacity} bags</p>
+ return <><b>{v.vehicleName} / {v.vehicleNumber}</b><p>{label(v.vehicleStatus)} / {label(v.adminApproval)} / {plural(v.seatCapacity,'seat')} / {plural(v.luggageCapacity,'bag')}</p>
  <Action name="Submit vehicle documents" path="/operations/documents" fields={{reference:'text',expiresAt:time}} body={{vehicleId:v._id}} refresh={retry}/>
  {v.vehiclePhotos?.length?v.vehiclePhotos.map(src=><img key={src} alt={'Approved photo of '+v.vehicleName+' '+v.vehicleNumber} width="140" loading="lazy" src={src}/>):<p><small>No approved vehicle photos.</small></p>}{v.vehicleStatus!=='inactive'&&<Photo v={v} refresh={retry} enabled={!!d.photosEnabled}/>}
- <details><summary>Policy rates (paise)</summary>{JSON.stringify(d.rates[v._id]||'Not configured')}</details>
- {v.vehicleStatus!=='inactive'&&<div className="inline">{action('Propose rates (paise)','/partner/rate-proposals',{depot:'text',from:'text',to:'text',...Object.fromEntries('fixedPaise perKmPaise rentalBasePaise rentalMinutes rentalMeters extraKmPaise extraMinutePaise minimumKm allowancePaise tollsPaise parkingPaise waitMinutePaise additionalPaise'.split(' ').map(k=>[k,'number']))},{vehicleId:v._id})}
+ <details><summary>Policy rates</summary><Rates rates={d.rates[v._id]}/></details>
+ {v.vehicleStatus!=='inactive'&&<div className="inline">{action('Propose rates','/partner/rate-proposals',{depot:'text',from:'text',to:'text',...Object.fromEntries('fixedPaise perKmPaise rentalBasePaise rentalMinutes rentalMeters extraKmPaise extraMinutePaise minimumKm allowancePaise tollsPaise parkingPaise waitMinutePaise additionalPaise'.split(' ').map(k=>[k,k.endsWith('Paise')?'money':'number']))},{vehicleId:v._id})}
  {action('Edit',base+'edit',withCategories(d.vehicleCategories,v.categoryKey),version,v)}{action('Archive',base+'archive',{},version)}{action('Block time','/partner/blocks',{kind:['maintenance','offline','blocked'],...interval,...reason},{branchId:v.branch,vehicleId:v._id})}</div>}</>
  }}/></>
  if(page==='calendar')return <Rows empty="No dispatch commitments or blocks in the loaded window." items={d.calendar} render={c=><><b>{d.fleet.find(v=>v._id===c.resourceId)?.vehicleNumber} / {c.kind}</b><p>{when(c.start)} to {when(c.end)}</p>{c.blockOwner===user.id&&action('Release','/partner/blocks/'+c.hold+'/release',reason)}</>}/>

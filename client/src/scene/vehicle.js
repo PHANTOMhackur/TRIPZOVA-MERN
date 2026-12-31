@@ -1,52 +1,11 @@
-// TRIPZOVA hero scene: an original, stylised people-carrier drawn in raw
-// WebGL. No 3D library, no downloaded model, no textures: geometry is lofted
-// from a side profile and the windows, lamps and trim are painted in the
-// fragment shader. It illustrates the service; it is not a partner's vehicle.
+// TRIPZOVA hero scene, drawn in raw WebGL with no 3D library. The vehicle is a
+// reduced, exterior-only copy of a CC BY 4.0 model (credit on the About page
+// and in public/travel/CREDITS.md). It illustrates the service; it is not a
+// partner's vehicle and does not imply any link with the manufacturer.
 
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t
-const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 
-// Side profile, front of the vehicle at +x. Units are metres.
-const TOP=[[-2.32,.98],[-2.27,1.22],[-2.14,1.5],[-1.94,1.68],[-1.5,1.755],[-.8,1.79],[0,1.785],[.45,1.72],[.78,1.56],[1.12,1.3],[1.38,1.13],[1.7,1.06],[2.02,.98],[2.22,.88],[2.32,.74]]
-function top(x){
-  if(x<=TOP[0][0])return TOP[0][1]
-  for(let i=1;i<TOP.length;i++)if(x<=TOP[i][0]){
-    const [x0,y0]=TOP[i-1],[x1,y1]=TOP[i],h=x1-x0,t=(x-x0)/h
-    const slope=j=>{const a=TOP[Math.max(0,j-1)],b=TOP[Math.min(TOP.length-1,j+1)];return (b[1]-a[1])/(b[0]-a[0])}
-    const m0=slope(i-1)*h,m1=slope(i)*h
-    return (2*t**3-3*t*t+1)*y0+(t**3-2*t*t+t)*m0+(-2*t**3+3*t*t)*y1+(t**3-t*t)*m1
-  }
-  return TOP.at(-1)[1]
-}
-function ring(x,shrink,n){
-  const t=top(x),plan=Math.pow(Math.max(0,1-Math.pow(Math.abs(x)/2.5,7)),.5)
-  const w=.915*mix(.62,1,plan)*(plan<.2?mix(.7,1,plan/.2):1)
-  const bottom=.24+.12*smooth(1.75,2.32,Math.abs(x))
-  const belt=Math.min(1.04-.02*x,t-.05),cabin=smooth(.06,.55,t-belt)
-  const roof=mix(w*.9,.655,cabin)
-  const pts=[[0,bottom],[w*.8,bottom],[w*.955,bottom+.07],[w*.985,.5],[w,.74],[w*.985,belt-.07],[mix(w*.95,w*.93,cabin),belt+.015],[mix(w*.94,mix(w*.93,roof,.55),cabin),mix(belt+.025,mix(belt,t,.55),cabin)],[roof,t-mix(.03,.09,cabin)],[roof*.8,t-mix(.008,.022,cabin)],[0,t]]
-  const out=[]
-  for(let i=0;i<=n;i++){
-    const u=i/n*(pts.length-1),k=Math.min(pts.length-2,Math.floor(u)),f=u-k
-    const p=j=>pts[clamp(j,0,pts.length-1)],c=a=>{
-      const [p0,p1,p2,p3]=[p(k-1)[a],p(k)[a],p(k+1)[a],p(k+2)[a]]
-      return .5*(2*p1+(p2-p0)*f+(2*p0-5*p1+4*p2-p3)*f*f+(3*p1-p0-3*p2+p3)*f**3)
-    }
-    const z=Math.max(0,c(0)),y=c(1),mid=mix(bottom,t,.5)
-    out.push([z*shrink,mid+(y-mid)*mix(.86,1,shrink)*(shrink<.2?shrink/.2:1)])
-  }
-  return out
-}
-function body(){
-  const S=96,N=44,rows=[]
-  for(let i=-5;i<=S+5;i++){
-    const e=i<0?-i:i>S?i-S:0,x=mix(-2.32,2.32,clamp(i/S)),a=e/5*Math.PI/2
-    const half=ring(x,e?Math.cos(a):1,N),ox=x+Math.sign(x)*Math.sin(a)*.075
-    const loop=[...half.map(([z,y])=>[ox,y,z]),...half.slice(1,-1).reverse().map(([z,y])=>[ox,y,-z])]
-    rows.push(loop)
-  }
-  return grid(rows,true)
-}
+
 function lathe(profile,segments,axis='z'){
   const rows=[]
   for(let i=0;i<=segments;i++){
@@ -75,17 +34,16 @@ function grid(rows,closed){
 }
 
 const VERT=`
-attribute vec3 p;attribute vec3 n;uniform mat4 vp,model;varying vec3 o,w,nn,on;
-void main(){o=p;on=n;vec4 q=model*vec4(p,1.);w=q.xyz;nn=mat3(model)*n;gl_Position=vp*q;}`
+attribute vec3 p;attribute vec3 n;attribute vec4 c;uniform mat4 vp,model;varying vec3 o,w,nn;varying vec4 col;
+void main(){o=p;col=c;vec4 q=model*vec4(p,1.);w=q.xyz;nn=mat3(model)*n;gl_Position=vp*q;}`
 const FRAG=`
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec3 o,w,nn,on;uniform vec3 eye;uniform float kind,time,drive;uniform vec3 tint;
+varying vec3 o,w,nn;varying vec4 col;uniform vec3 eye;uniform float kind,time,drive;uniform vec3 tint;
 float box(vec2 q,vec2 c,vec2 h,float r){vec2 d=abs(q-c)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
-float inside(float d,float s){return 1.-smoothstep(-s,s,d);}
 vec3 studio(vec3 d){
   float up=d.y;
   vec3 c=mix(vec3(.62,.70,.70),vec3(.86,.93,.93),smoothstep(-.1,.5,up));
@@ -101,63 +59,17 @@ void main(){
   float f=pow(1.-max(dot(N,V),0.),4.),dif=max(dot(N,L),0.);
   vec3 env=studio(R),c;float a=1.;
   if(kind<.5){
-    float side=smoothstep(.42,.6,abs(on.z)/length(on));vec2 q=o.xy;float s=.007;
-    // painted regions
-    float roofLine=1.70-.055*q.x*q.x-.03*smoothstep(0.,.9,q.x);
-    float belt=1.075-.02*q.x;
-    float glassBand=smoothstep(-s,s,q.y-belt)*smoothstep(-s,s,roofLine-q.y);
-    float front=smoothstep(-s,s,(1.24-(q.y-1.0)*1.02)-q.x),rear=smoothstep(-s,s,q.x+2.03-(q.y-1.05)*.28);
-    float pillar=max(max(inside(abs(q.x-.02)-.035,s),inside(abs(q.x+1.02)-.04,s)),inside(abs(q.x-.80+(q.y-1.05)*.2)-.012,s));
-    float glass=side*glassBand*front*rear*(1.-pillar);
-    float trim=side*pillar*glassBand*front*rear;
-    // windscreen and tailgate glass, by position on the sloping surface
-    float ws=(1.-side)*smoothstep(.60,.63,q.x)*smoothstep(1.35,1.32,q.x)*smoothstep(.745,.725,abs(o.z)+(q.y-1.1)*.17);
-    float rw=(1.-side)*smoothstep(-1.99,-2.02,q.x)*smoothstep(1.14,1.16,q.y)*smoothstep(1.60,1.58,q.y)*smoothstep(.72,.70,abs(o.z)+(q.y-1.1)*.12);
-    glass=max(glass,max(ws,rw));
-    // seams, handles, sill
-    float seam=0.;
-    seam=max(seam,inside(abs(q.x-.06)-.005,.004));seam=max(seam,inside(abs(q.x+.98)-.005,.004));seam=max(seam,inside(abs(q.x-1.03)-.005,.004));
-    seam*=side*step(.42,q.y)*step(q.y,belt);
-    float handle=side*max(inside(box(q,vec2(-.12,.93),vec2(.095,.017),.015),.004),inside(box(q,vec2(-1.17,.95),vec2(.095,.017),.015),.004));
-    float crease=side*inside(abs(q.y-(.80-.012*q.x))-.012,.012);
-    float cladding=smoothstep(.375,.365,q.y);
-    // wheel arches
-    float ar=min(length(q-vec2(1.42,.36)),length(q-vec2(-1.36,.36)));
-    float arch=smoothstep(.405,.397,ar)*step(.3,abs(o.z)),lip=smoothstep(.44,.432,ar)*step(.5,abs(o.z));
-    vec3 paint=tint*(.30+.62*dif)+tint*env*.38;
-    paint=mix(paint,env,.10+.62*f);paint+=pow(max(dot(N,H),0.),90.)*.9;
-    c=paint*(1.-.10*crease);
-    c=mix(c,vec3(.10,.13,.14)+env*.10,max(cladding,lip));
-    c=mix(c,vec3(.03,.05,.05),seam*.8);
-    c=mix(c,vec3(.82,.88,.88)*(.5+.5*env),handle);
-    vec3 g=vec3(.035,.075,.085)+env*(.22+.6*f)+vec3(.02,.06,.06)*smoothstep(1.05,1.7,q.y);
-    c=mix(c,vec3(.05,.07,.08)+env*.1,trim);c=mix(c,g,glass);
-    float chrome=side*inside(abs(q.y-belt)-.010,.005)*front*rear;c=mix(c,env*.95,chrome);
-    // front lamps, grille, plate
-    float fr=smoothstep(1.93,1.98,q.x);vec2 fz=vec2(abs(o.z),q.y);
-    float lamp=fr*inside(box(fz+vec2(0.,(abs(o.z)-.6)*-.10),vec2(.60,.80),vec2(.21,.052),.045),.006);
-    float grille=smoothstep(2.18,2.2,q.x)*inside(box(fz,vec2(0.,.60),vec2(.44,.105),.06),.006);
-    float bars=.5+.5*sin(q.y*170.);
-    c=mix(c,vec3(.045,.06,.065)+.10*bars*env,grille);
-    float led=lamp*inside(abs(q.y-.775-(abs(o.z)-.6)*.10)-.010,.005);
-    c=mix(c,vec3(.72,.82,.84)*env+.12,lamp);c=mix(c,vec3(1.,1.,.96)*1.15,led);
-    float plate=smoothstep(2.2,2.22,q.x)*inside(box(fz,vec2(0.,.415),vec2(.235,.05),.012),.005);c=mix(c,vec3(.95),plate);
-    float tl=smoothstep(-2.02,-2.08,q.x)*inside(box(fz,vec2(.70,1.0),vec2(.13,.13),.05),.008);
-    c=mix(c,vec3(.72,.06,.07)*(.6+.5*env)+vec3(.16,0.,0.),tl);
-    float bar=smoothstep(-2.02,-2.1,q.x)*inside(box(fz,vec2(0.,1.02),vec2(.6,.02),.012),.006);c=mix(c,env*.9,bar);
-    c=mix(c,vec3(.015,.02,.022),arch);
-    c*=mix(.55,1.,smoothstep(.2,.62,w.y));
-  }else if(kind<1.5){
-    // wheel: tyre, machined rim and spokes, rotating with the road
-    float r=length(o.xy),an=atan(o.y,o.x)+0.;
-    vec3 rubber=vec3(.045,.052,.055)+env*.05+dif*.03;
-    float sp=abs(fract(an/6.28318*5.)-.5)*2.;
-    float twin=abs(sp-.62);
-    float spoke=smoothstep(.30,.22,twin*(.55+r*1.7))*smoothstep(.262,.255,r);
-    float rim=smoothstep(.262,.266,r)*smoothstep(.285,.281,r)+smoothstep(.062,.056,r);
-    vec3 metal=env*.78+dif*.22;
-    c=mix(vec3(.02,.026,.028),metal,clamp(spoke+rim,0.,1.));c=mix(c,rubber,smoothstep(.281,.287,r));
-    c=mix(c,vec3(.03,.43,.40)*(.5+env*.5),smoothstep(.034,.03,r));
+    // vehicle: vertex colour, with the material class in alpha
+    // 0 paint, .2 glass, .4 bright metal, .6 matte trim, .8 gloss, 1 rear lamp
+    float m=col.a*5.;vec3 k=col.rgb;
+    if(m<.5){
+      c=tint*(.34+.58*dif)+tint*env*.34;c=mix(c,env,.08+.55*f);c+=pow(max(dot(N,H),0.),90.)*.8;
+    }else if(m<1.5)c=vec3(.03,.06,.07)+env*(.17+.6*f);
+    else if(m<2.5)c=k*(.18+.95*env)+pow(max(dot(N,H),0.),40.)*.3;
+    else if(m<3.5)c=k*(.35+.65*dif)+vec3(.018,.022,.024)+env*.05;
+    else if(m<4.5)c=k*(.45+.5*dif)+env*(.08+.4*f);
+    else c=k*(.75+.4*dif)+env*(.1+.45*f);
+    c*=mix(.45,1.,smoothstep(.12,.6,w.y));
   }else if(kind<2.5){
     // ground: contact shadow, road and moving lane marks, faded to nothing
     vec2 q=w.xz;float fade=smoothstep(6.2,2.6,length(q*vec2(.92,1.35)));
@@ -190,10 +102,18 @@ function camera(eye,at,fov,aspect){
     new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]))
 }
 
+/** Splits the packed model file: header, then vertices and indices for body and wheel. */
+function unpack(buffer){
+  const [bv,bi,wv,wi]=new Uint32Array(buffer,0,4),at=16+(bv+wv)*16
+  if(at+(bi+wi)*4!==buffer.byteLength)throw Error('model')
+  return [[16,bv,at,bi],[16+bv*16,wv,at+bi*4,wi]].map(([v,n,i,m])=>({packed:new Uint8Array(buffer,v,n*16),idx:new Uint32Array(buffer,i,m)}))
+}
+const SCALE=2.6 // metres covered by the packed 16-bit positions
+
 /** Starts the scene on a canvas. Returns null when WebGL is unavailable. */
-export function start(canvas,{still=false,onReady,onLost}={}){
+export function start(canvas,{model,paint=[.80,.84,.85],still=false,onReady,onLost}={}){
   const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power',failIfMajorPerformanceCaveat:!still&&!globalThis.__tzSoftwareGL})
-  if(!gl)return null
+  if(!gl||!gl.getExtension('OES_element_index_uint'))return null
   const shader=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
   const prog=gl.createProgram()
   try{
@@ -201,12 +121,11 @@ export function start(canvas,{still=false,onReady,onLost}={}){
     if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error('link')
   }catch(e){if(globalThis.__tzSoftwareGL)console.warn(e.message);return null}
   gl.useProgram(prog)
-  const at=n=>gl.getAttribLocation(prog,n),un=Object.fromEntries(['vp','model','eye','kind','time','drive','tint'].map(n=>[n,gl.getUniformLocation(prog,n)]))
+  const at=Object.fromEntries(['p','n','c'].map(n=>[n,gl.getAttribLocation(prog,n)])),un=Object.fromEntries(['vp','model','eye','kind','time','drive','tint'].map(n=>[n,gl.getUniformLocation(prog,n)]))
   const buffer=(target,data)=>{const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b}
   const mesh=g=>({p:buffer(gl.ARRAY_BUFFER,g.pos),n:buffer(gl.ARRAY_BUFFER,g.nor),i:buffer(gl.ELEMENT_ARRAY_BUFFER,g.idx),count:g.idx.length})
-  const car=mesh(body())
-  const wheel=mesh(lathe([[0,.03],[.05,.035],[.06,.012],[.25,-.012],[.268,.03],[.285,.035],[.31,.045],[.342,.03],[.355,-.02],[.355,-.17],[.335,-.21],[.2,-.21]],56))
-  const mirror=mesh(lathe([[0,-.11],[.05,-.1],[.082,-.05],[.088,0],[.08,.06],[.05,.1],[0,.11]],20))
+  const model3d=g=>({v:buffer(gl.ARRAY_BUFFER,g.packed),i:buffer(gl.ELEMENT_ARRAY_BUFFER,g.idx),count:g.idx.length})
+  const [car,wheel]=unpack(model).map(model3d)
   const pin=mesh(lathe([[0,0],[.03,.055],[.06,.11],[.09,.165],[.12,.22],[.148,.275],[.17,.325],...Array.from({length:14},(_,i)=>{const a=-.35+i/13*(Math.PI/2+.35);return [Math.cos(a)*.19,.405+Math.sin(a)*.19]})],32,'y'))
   const ball=mesh(lathe(Array.from({length:13},(_,i)=>{const a=i/12*Math.PI;return [Math.sin(a)*.1,-Math.cos(a)*.1]}),24,'y'))
   const ground=mesh(grid([[[-7,0,-4],[-7,0,4]],[[7,0,-4],[7,0,4]]],false))
@@ -223,9 +142,15 @@ export function start(canvas,{still=false,onReady,onLost}={}){
   }
   function draw(m,kind,model,tint=[0,0,0]){
     gl.uniform1f(un.kind,kind);gl.uniformMatrix4fv(un.model,false,model);gl.uniform3fv(un.tint,tint)
-    gl.bindBuffer(gl.ARRAY_BUFFER,m.p);gl.enableVertexAttribArray(at('p'));gl.vertexAttribPointer(at('p'),3,gl.FLOAT,false,0,0)
-    gl.bindBuffer(gl.ARRAY_BUFFER,m.n);gl.enableVertexAttribArray(at('n'));gl.vertexAttribPointer(at('n'),3,gl.FLOAT,false,0,0)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.i);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0)
+    const attr=(name,size,type,norm,stride,offset)=>{gl.enableVertexAttribArray(at[name]);gl.vertexAttribPointer(at[name],size,type,norm,stride,offset)}
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.i)
+    if(m.v){
+      gl.bindBuffer(gl.ARRAY_BUFFER,m.v);attr('p',3,gl.SHORT,true,16,0);attr('n',3,gl.BYTE,true,16,8);attr('c',4,gl.UNSIGNED_BYTE,true,16,12)
+      gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);return
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.p);attr('p',3,gl.FLOAT,false,0,0)
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.n);attr('n',3,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(at.c)
+    gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0)
   }
   function render(){
     resize();if(!canvas.width)return
@@ -238,10 +163,9 @@ export function start(canvas,{still=false,onReady,onLost}={}){
     gl.uniformMatrix4fv(un.vp,false,camera(eyeP,[0,1.02,0],.53,aspect));gl.uniform3fv(un.eye,eyeP);gl.uniform1f(un.time,still?.6:clock);gl.uniform1f(un.drive,drive)
     gl.depthMask(false);draw(ground,2,place(0,0,0));gl.depthMask(true)
     const cx=(enter-1)*3.4,bob=still?0:Math.sin(clock*9)*.004
-    for(const [x,z] of [[1.42,.875],[-1.36,.875],[1.42,-.875],[-1.36,-.875]])draw(wheel,1,z>0?place(x+cx,.355,z+.045,0,-drive/.355):place(x+cx,.355,z-.045,Math.PI,drive/.355))
-    const teal=[.035,.47,.43]
-    draw(car,0,place(cx,.03+bob,0),teal)
-    for(const z of [1,-1])draw(mirror,3,place(.93+cx,1.13+bob,z*.98,0,0),teal)
+    for(const x of [1.447,-1.404])for(const side of [1,-1])
+      draw(wheel,0,place(x+cx,.337,side*.766,side>0?Math.PI:0,side*drive/.336,SCALE),paint)
+    draw(car,0,place(cx,.008+bob,0,0,0,SCALE),paint)
     const float=still?0:Math.sin(clock*1.6)*.05
     draw(pin,3,place(-3.6,.05+float,-1.75,0,0,1.25),[.22,.73,.68]);draw(ball,3,place(-3.6,.55+float,-1.53),[1,1,1])
     draw(pin,3,place(2.15,.05-float,-1.75,0,0,1.25),[.10,.15,.25]);draw(ball,3,place(2.15,.55-float,-1.53),[1,1,1])

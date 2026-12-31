@@ -10,7 +10,7 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 
 ## Design
 - Tokens: `styles/brand.css`. Composition, depth and motion: `styles/experience.css` (loads last). Light teal/navy, Inter.
-- Hero vehicle: `scene/vehicle.js`, hand-written WebGL, no library or licensed asset. Static `public/travel/hero-vehicle.webp` is shown for reduced motion, save-data, weak devices and no WebGL. Never present it as a partner's car.
+- Hero vehicle: `scene/vehicle.js`, hand-written WebGL, no 3D library. It draws `public/travel/hero-car.bin`, a reduced CC BY 4.0 Innova Zenix model: keep the credit on the About page and in `public/travel/CREDITS.md`. Static `public/travel/hero-vehicle.webp` is shown for reduced motion, save-data, weak devices and no WebGL. Never present it as a partner's car.
 
 ## Rules
 - Integer paise. Fares, availability, roles and payment status come from the server only.
