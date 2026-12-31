@@ -1,0 +1,51 @@
+.tz .journey-extra{display:grid;gap:12px;margin-top:12px}
+.tz .stop-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:6px;align-items:end}
+.tz .stop-row button{padding:9px}
+.tz .stop-row label{margin:0;min-width:0}
+.tz .stop-row select{width:100%}
+.tz .route-preview{border-left:2px solid var(--accent);padding:0 0 0 20px;margin:18px 10px;list-style:none}
+.tz .route-preview li{margin:12px 0}
+.tz .route-preview small{display:block}
+.tz .ride-option{border-bottom:1px solid #dce6e5;padding:12px 0;overflow-wrap:anywhere}
+.tz .ride-option:last-child{border:0}
+.tz .ride-option .inline{flex-wrap:wrap;gap:14px;margin:8px 0}
+.tz .compare-grid,.tz .car-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:18px}
+.tz .compare-grid article{background:var(--paper);border-radius:16px;padding:14px}
+.tz .car-gallery img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:14px}
+.tz .workspace :is(article,form,.box,details){min-width:0;overflow-wrap:anywhere}
+.tz .workspace summary,.tz .journey-extra summary{cursor:pointer;color:var(--accent);font-weight:700;padding:9px 0}
+.tz .workspace textarea{width:100%;min-height:95px;padding:12px;border:1px solid #cbdad7;border-radius:12px;font:inherit}
+.tz .workspace .inline{flex-wrap:wrap}
+.tz :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:680px){.tz .ride-option .offer{flex-wrap:wrap}.tz .ride-option .offer span{min-width:115px}.tz .workspace .line{flex-wrap:wrap}.tz .journey-extra .inline{flex-wrap:wrap}.tz .stop-row button{padding:6px}}
+
+/* Tranche 2: tablet/phone behaviour for journey + explore pieces.
+   Token values Figma-verified in Tranche 7. */
+.tz .compare-grid article{border:1px solid var(--line)}
+.tz .ride-option{border-bottom-color:var(--line)}
+.tz .workspace textarea{border-color:var(--line);border-radius:var(--tz-radius-button)}
+@media(min-width:681px) and (max-width:820px){
+.tz .compare-grid,.tz .car-gallery{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.tz .route-preview{margin-inline:4px;padding-left:16px}
+}
+@media(max-width:680px){
+/* Stop row: select full-width, move/remove controls on their own row
+   with 44px targets instead of three squeezed icon buttons. */
+.tz .stop-row{grid-template-columns:repeat(3,1fr)}
+.tz .stop-row label{grid-column:1/-1}
+.tz .stop-row button{min-height:var(--tz-target)}
+.tz .car-gallery{grid-template-columns:1fr}
+.tz .compare-grid{grid-template-columns:1fr}
+}
+
+/* ==== Tranche 14 customer UI bug fixes ==== */
+/* Mobile offer rows: decorative car icon squeezed the text column. */
+@media(max-width:680px){.tz .ride-option .offer{flex-wrap:nowrap}.tz .ride-option .offer span{min-width:0}}
+.tz .stop-row button{min-width:44px}
+.tz .car-gallery img{height:auto}
+.tz .route-preview li b{overflow-wrap:break-word}
+
+/* Tranche 16: explore cards inherit the light palette + text-fit rules. */
+.tz .car-gallery img{border:1px solid var(--line)}
+.tz .row blockquote{margin:8px 0;padding:10px 14px;border-left:3px solid var(--amber);background:var(--paper);border-radius:0 12px 12px 0;overflow-wrap:break-word}
+@media(max-width:680px){.tz .car-gallery,.tz .compare-grid{grid-template-columns:minmax(0,1fr)}}

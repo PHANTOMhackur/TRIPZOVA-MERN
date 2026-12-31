@@ -8,6 +8,7 @@
     "dev:server": "npm run dev --prefix server",
     "build": "npm run build --prefix client",
     "create-admin": "npm run create-admin --prefix server",
-    "migrate": "npm run migrate --prefix server"
+    "migrate": "npm run migrate --prefix server",
+    "demo:seed": "npm run demo:seed --prefix server"
   }
 }

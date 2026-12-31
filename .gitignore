@@ -14,3 +14,15 @@ dist/
 
 *.log
 .DS_Store
+# Local working files, never published
+_to_delete/
+_backup_*
+*.zip
+screenshots/
+
+# Internal: this GitHub repository is public
+TRIPZOVA_INDEPENDENT_SOURCE_AUDIT.md
+SOURCE_AUDIT_REMEDIATION.md
+AUDIT_FIX_PLAN_TRANCHE1.md
+PROJECT_AUDIT.md
+docs/OWNER_*.md

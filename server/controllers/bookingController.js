@@ -352,7 +352,7 @@ async function createBooking(req, res) {
             booking: populatedBooking
         });
     } catch (error) {
-        console.error("Create booking error:", error);
+
 
         return res.status(500).json({
             message: "Failed to create booking."
@@ -381,10 +381,7 @@ async function getMyBookings(req, res) {
             bookings
         });
     } catch (error) {
-        console.error(
-            "Get customer bookings error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load bookings."
@@ -420,10 +417,7 @@ async function getPartnerBookings(req, res) {
             bookings
         });
     } catch (error) {
-        console.error(
-            "Get partner bookings error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load bookings."
@@ -456,11 +450,13 @@ async function getBookingById(req, res) {
         }
 
         const isCustomer =
+            ["customer","traveller"].includes(req.user.role) &&
             booking.customer &&
             booking.customer._id.toString() ===
                 req.user._id.toString();
 
         const isPartner =
+            req.user.role === "partner" &&
             booking.partner &&
             booking.partner._id.toString() ===
                 req.user._id.toString();
@@ -479,10 +475,7 @@ async function getBookingById(req, res) {
             booking
         });
     } catch (error) {
-        console.error(
-            "Get booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load booking."
@@ -568,10 +561,7 @@ async function acceptBooking(req, res) {
             booking: populatedBooking
         });
     } catch (error) {
-        console.error(
-            "Accept booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:
@@ -798,10 +788,7 @@ async function updateBooking(req, res) {
             booking: populatedBooking
         });
     } catch (error) {
-        console.error(
-            "Update booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to update booking."
@@ -851,10 +838,7 @@ async function rejectBooking(req, res) {
             booking
         });
     } catch (error) {
-        console.error(
-            "Reject booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to reject booking."
@@ -902,10 +886,7 @@ async function cancelBooking(req, res) {
             booking
         });
     } catch (error) {
-        console.error(
-            "Cancel booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:
@@ -955,10 +936,7 @@ async function completeBooking(req, res) {
             booking
         });
     } catch (error) {
-        console.error(
-            "Complete booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:

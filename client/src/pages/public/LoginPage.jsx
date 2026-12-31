@@ -3,7 +3,7 @@ import usePageTitle from '../../hooks/usePageTitle';
 
 export default function LoginPage() {
   usePageTitle("Login | TRIPZOVA");
-  useLegacyPage({ styles: ["/legacy/login.css"], scripts: ["https://verify.msg91.com/otp-provider.js", "/legacy/login.js"], beforeLoad: () => { window.configuration = { widgetId: import.meta.env.VITE_MSG91_WIDGET_ID || '', tokenAuth: import.meta.env.VITE_MSG91_TOKEN_AUTH || '', identifier: '', exposeMethods: true, captchaRenderId: 'msg91-captcha', success: (data) => console.log('MSG91 success:', data), failure: (error) => console.error('MSG91 failure:', error) }; } });
+  useLegacyPage({ styles: ["/legacy/login.css"], scripts: ["https://verify.msg91.com/otp-provider.js", "/legacy/login.js"], beforeLoad: () => { window.configuration = { widgetId: import.meta.env.VITE_MSG91_WIDGET_ID || '', tokenAuth: import.meta.env.VITE_MSG91_TOKEN_AUTH || '', identifier: '', exposeMethods: true, captchaRenderId: 'msg91-captcha', success: () => {}, failure: () => {} }; } });
 
   return (
     <>

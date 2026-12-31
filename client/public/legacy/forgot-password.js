@@ -83,12 +83,8 @@ forgotPasswordForm.addEventListener(
                SUCCESS
             ================================= */
 
-            message.innerHTML = `
-                <div class="message-success">
-                    ${data.message ||
-                    "If an account exists with this email, a password reset link has been sent."}
-                </div>
-            `;
+            message.className = "message-success"; message.textContent = data.message ||
+                    "If an account exists with this email, a password reset link has been sent.";
 
             forgotPasswordForm.reset();
 
@@ -97,10 +93,7 @@ forgotPasswordForm.addEventListener(
 
         catch (error) {
 
-            console.error(
-                "Forgot password error:",
-                error
-            );
+
 
             showError(
                 "Unable to connect to TRIPZOVA. Please try again."
@@ -118,10 +111,6 @@ forgotPasswordForm.addEventListener(
 
 function showError(text) {
 
-    message.innerHTML = `
-        <div class="message-error">
-            ${text}
-        </div>
-    `;
+    message.className = "message-error"; message.textContent = text;
 
 }

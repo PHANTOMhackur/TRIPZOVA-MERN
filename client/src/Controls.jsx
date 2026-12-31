@@ -1,0 +1,155 @@
+import {useState} from 'react'
+
+import {Alert,Card,Modal,useTask,useRead} from './customer/ui'
+import {submit,get,when,patch} from './customer/api'
+import {useAuth} from './context/AuthContext'
+
+export function Security(){
+ const [step,set]=useState(null),task=useTask()
+ return <><button type="button" disabled={task.busy} onClick={()=>task.run(async()=>set(await submit('/control/enroll',{})))}>{task.busy?'Working…':'Enroll or rotate authenticator'}</button>
+ <Alert>{task.error}</Alert>
+ {step&&<Modal title="Private setup" close={()=>set(null)}>
+ {step.seed?<form onSubmit={e=>{
+   e.preventDefault()
+   const code=e.currentTarget.elements.pin.value
+   task.run(async()=>set(await submit('/control/enroll',{confirm:true,code})))
+ }}><p>Enter this setup key in your authenticator. Never share it.</p><code>{step.seed}</code>
+ <label>Six-digit code<input required inputMode="numeric" autoComplete="off" name="pin" pattern="[0-9]{6}"/></label>
+ <button type="submit" disabled={task.busy}>Activate</button></form>:<><p>Store these one-use recovery codes privately. They will not appear again.</p>
+ {step.codes.map(c=><p key={c}><code>{c}</code></p>)}</>}
+ <Alert>{task.error}</Alert></Modal>}</>
+}
+const pretty=value=>JSON.stringify(value,null,2)
+function PolicyFields({policy,update}){
+ const labels={quoteSec:'Quote validity (seconds)',holdSec:'Hold validity (seconds)',responseSec:'Partner deadline (seconds)',contactSec:'Driver contact lead (seconds)',dutySec:'Duty limit (seconds)',restSec:'Minimum rest (seconds)',turnaroundSec:'Turnaround (seconds)',commissionBps:'Commission (basis points)',supportSec:'Support target (seconds)',pinAttempts:'PIN attempt limit'}
+ const flags={cashEnabled:'Cash bookings',allowPickupCash:'Cash at pickup'}
+ const change=patch=>update(pretty({...policy,...patch}))
+ const trips=policy.bookingTypes||['one_way','round_trip','rental']
+ return <><details open><summary>Booking and support rules</summary>
+ <div className="rules">{Object.entries(labels).map(([k,title])=><label key={k}>{title}<input type="number" min={0} step={1} value={policy[k]??''} onChange={e=>change({[k]:e.target.value===''?undefined:Number(e.target.value)})}/></label>)}</div>
+ <div className="tools">{Object.entries(flags).map(([k,title])=><label key={k}><input type="checkbox" checked={!!policy[k]} onChange={e=>change({[k]:e.target.checked})}/>{title}</label>)}</div>
+ <fieldset><legend>Booking types</legend>{['one_way','round_trip','rental'].map(k=><label key={k}><input type="checkbox" checked={trips.includes(k)} onChange={e=>change({bookingTypes:e.target.checked?[...trips,k]:trips.filter(v=>v!==k)})}/>{k.replace('_',' ')}</label>)}</fieldset>
+ <div className="tools">{['immediate','reservations'].map(k=><label key={k}><input type="checkbox" checked={policy.features?.[k]!==false} onChange={e=>change({features:{...policy.features,[k]:e.target.checked}})}/>Enable {k}</label>)}</div></details>
+ <details><summary>In-app notifications</summary>
+ <label><input type="checkbox" checked={policy.notifications?.enabled!==false} onChange={e=>change({notifications:{templates:{},...policy.notifications,enabled:e.target.checked}})}/>Deliver in-app notifications</label>
+ <form onSubmit={e=>{
+   e.preventDefault()
+   const {event,text}=Object.fromEntries(new FormData(e.currentTarget))
+   change({notifications:{enabled:true,...policy.notifications,templates:{...policy.notifications?.templates,[event]:text}}})
+   e.currentTarget.reset()
+ }}><label>Destination from Notices<input required name="event" maxLength={140}/></label><label>Plain-text template<input required name="text" maxLength={300}/></label><button type="submit">Set template in draft</button></form>
+ </details></>
+}
+export function Settings({data,retry}){
+ const [source,set]=useState(pretty(data.policy)),[reason,explain]=useState(''),task=useTask()
+ const [proposal,choose]=useState('')
+ function load(query){task.run(async()=>set(pretty((await get('/control/settings?'+query)).policy)))}
+ let policy
+ try{policy=JSON.parse(source)}catch{}
+ const changed=Object.keys({...data.published,...policy}).filter(k=>pretty(policy?.[k])!==pretty(data.published[k]))
+ function save(stage){
+   task.run(async()=>{await submit('/control/settings',{stage,revision:data.revision,reason,policy});retry()})
+ }
+ return <Card><h2>Operating policy · {data.stage||'Environment baseline'} #{data.revision}</h2>
+ <p>Amounts in integer paise. Commission in basis points. Directed routes define service areas. Approval requires another settings administrator.</p>
+ {policy&&typeof policy==='object'&&!Array.isArray(policy)&&(!policy.bookingTypes||Array.isArray(policy.bookingTypes))&&<PolicyFields policy={policy} update={set}/>}
+ <label>Approved pricing review ID<input value={proposal} onChange={e=>choose(e.target.value)}/></label>
+ <button type="button" disabled={!proposal} onClick={()=>load('proposal='+encodeURIComponent(proposal))}>Import into editor</button>
+ <label>Policy JSON<textarea rows={18} spellCheck={false} value={source} onChange={e=>set(e.target.value)}/></label>
+ <h3>Preview against published values</h3>
+ {!policy?<Alert>Invalid JSON</Alert>:changed.length?changed.map(k=><details key={k}><summary>{k}</summary><pre>{pretty({before:data.published[k],after:policy[k]})}</pre></details>):<p>No changes</p>}
+ <label>Decision reason<input value={reason} maxLength={180} onChange={e=>explain(e.target.value)}/></label>
+ <div className="tools">{['draft',...(data.stage==='draft'?['approved']:data.stage==='approved'?['published']:[])].map((s,i)=><button type="button" key={s} disabled={task.busy||!reason.trim()||!policy||!!i&&source!==pretty(data.policy)} onClick={()=>save(s)}>{['Save validated draft','Approve','Publish'][['draft','approved','published'].indexOf(s)]}</button>)}</div>
+ <Alert>{task.error}</Alert><h3>Version history</h3>
+ {data.history.map(h=><p key={h.revision}>#{h.revision} {h.stage} · {when(h.createdAt)} · {h.reason} {h.stage==='published'&&<button type="button" onClick={()=>load('restore='+h.revision)}>Restore to editor</button>}</p>)}</Card>
+}
+export function Decision({name,row,refresh}){
+ const task=useTask(),[key]=useState(()=>crypto.randomUUID()),[action,select]=useState('')
+ const choices=({staff:['Modify permissions','Revoke all'],branches:['rename','archive'],members:row.roles?.join()==='driver'&&row.status==='suspended'?['active']:row.roles?.join()==='dispatcher'?[row.status==='active'?'revoked':'active']:[],
+  drivers:['pending','suspended','rejected'],schedule:row.kind==='admin_block'&&row.state==='active'?['release']:[],fleet:['pending','rejected','correct','block'],approvals:row.status==='pending'?['approved','rejected']:[],
+  reconcile:row.state==='completed'?['Settlement correction']:[]})[name]
+ if(!choices?.length)return null
+ return <details><summary>Manage</summary><form onSubmit={e=>{
+   e.preventDefault()
+   const values=Object.fromEntries(new FormData(e.currentTarget))
+   task.run(async()=>{
+    if(action==='block'||action==='release')await submit('/control/exceptions/'+row._id,{action,reason:values.reason,...(action==='block'?{start:new Date(values.start).toISOString(),end:new Date(values.end).toISOString()}:{})})
+    else if(name==='staff')await submit('/control/staff/'+row.user,{scopes:action==='Revoke all'?[]:values.scopes.split(',').map(x=>x.trim()),reason:values.reason})
+    else if(name==='reconcile')await submit('/control/reconcile/'+row._id,{key,reason:values.reason,amountPaise:Number(values.amount)})
+    else await submit('/control/'+name+'/'+row._id+'/decision',{...values,action})
+    select('');refresh()
+   })
+ }}>
+ <label>Decision<select required value={action} onChange={e=>select(e.target.value)}><option value="">Choose</option>{choices.map(x=><option key={x}>{x}</option>)}</select></label>
+ {action==='block'&&<><label>Start<input required name="start" type="datetime-local"/></label><label>End<input required name="end" type="datetime-local"/></label></>}
+ {action==='correct'&&<label>Corrected registration<input required name="registration"/></label>}
+ {action==='rename'&&<label>Branch code<input name="branchCode" required/></label>}
+ {action==='Modify permissions'&&<label>Comma-separated scopes<input required name="scopes" defaultValue={row.scopes.join(',')}/></label>}
+ {name==='reconcile'&&<label>Signed paise<input type="number" step="1" required name="amount"/></label>}
+ <label>Reason<input required maxLength={180} name="reason"/></label><button type="submit" disabled={task.busy}>Save decision</button><Alert>{task.error}</Alert></form></details>
+}
+function ContactChange(){
+ const {data}=useRead('/contact-change'),[pending,set]=useState(false),task=useTask(),{logout}=useAuth()
+ if(!data?.channels.length)return <p>Email and phone verification are unavailable. Contact support for help.</p>
+ return <details><summary>Change verified contact</summary><form onSubmit={e=>{
+   e.preventDefault()
+   const body=Object.fromEntries(new FormData(e.currentTarget))
+   task.run(async()=>{
+     const result=await submit('/contact-change',body)
+     if(result.changed)await logout()
+     else set(true)
+   })
+ }}>
+ <label>Contact type<select name="channel" onChange={()=>set(false)}>{data.channels.map(c=><option key={c}>{c}</option>)}</select></label>
+ <label>New email or phone (91 followed by ten digits)<input required name="value" autoComplete="off" onChange={()=>set(false)}/></label>
+ <label>Current password<input required type="password" name="password" autoComplete="current-password"/></label>
+ {pending&&<label>Verification code<input required name="code" autoComplete="one-time-code"/></label>}
+ <button type="submit" disabled={task.busy}>{pending?'Confirm and sign out':'Send verification code'}</button><Alert>{task.error}</Alert></form></details>
+}
+export function Profile(){
+ const {user,refreshAuth}=useAuth(),task=useTask(),{data,retry}=useRead('/privacy'),[saved,set]=useState('')
+ return <><form onSubmit={e=>{
+   e.preventDefault()
+   const values=Object.fromEntries(new FormData(e.currentTarget))
+   set('');task.run(async()=>{await submit('/profile',values);await refreshAuth();set('Profile updated')})
+ }}>
+ {['firstName','lastName','city','address'].map(k=><label key={k}>{({firstName:'First name',lastName:'Last name',city:'City',address:'Address'})[k]}<input name={k} autoComplete={({firstName:'given-name',lastName:'family-name',city:'address-level2',address:'street-address'})[k]} required={k.endsWith('Name')} defaultValue={user[k]} maxLength={180}/></label>)}
+ <button type="submit" disabled={task.busy}>{task.busy?'Saving…':'Save profile'}</button><p role="status" aria-live="polite">{saved}</p></form>
+ <ContactChange/>
+ {!data&&<p role="status">Loading privacy choices…</p>}{data&&<form onSubmit={e=>{
+  e.preventDefault()
+  const consent=e.currentTarget.elements.consent.checked,action=e.nativeEvent.submitter.value
+  task.run(async()=>{await submit('/privacy',{action,consent});retry()})
+ }}>
+ <label><input type="checkbox" name="consent" defaultChecked={data.consent}/> Allow optional communications</label>
+ <button type="submit" value="preferences">Save preferences</button>
+ <p>Deletion requests are reviewed. Booking and financial records are retained.</p>
+ {data.status==='requested'?<button type="submit" value="withdraw">Withdraw deletion request</button>:<button type="submit" value="request">Request account deletion</button>}</form>}
+ <Alert>{task.error}</Alert></>
+}
+export function Attachments({type,target,staff=false}){
+ const [open,set]=useState(false),path='/evidence/'+type+'/'+target,{data,retry,error}=useRead(open?path:null),task=useTask()
+ return <details onToggle={e=>set(e.currentTarget.open)}><summary>Private attachments</summary>
+ {open&&!data&&!error&&<p role="status">Loading attachments…</p>}
+ {data&&!data.rows?.length&&<p role="status">No private attachments yet.</p>}
+ {data?.rows.map(r=><div key={r._id}>{r.docType?r.docType+' · ':''}{r.status==='clean'?<a href={'/api/v2'+path+'/'+r._id}>Download PNG</a>:r.status} · {when(r.expiresAt)} / {r.decision}
+ {staff&&r.status==='clean'&&r.decision==='pending'&&<form onSubmit={e=>{
+   e.preventDefault()
+   const values=Object.fromEntries(new FormData(e.currentTarget))
+   task.run(async()=>{await patch(path+'/'+r._id,values);retry()})
+ }}><label>Document decision<select name="decision"><option>approved</option><option>rejected</option></select></label>
+ <label>Review reason<input required name="reason" maxLength={180}/></label><button type="submit" disabled={task.busy}>{task.busy?'Recording…':'Record review'}</button></form>}
+ </div>)}
+ {!staff&&data&&(data.enabled?<form onSubmit={e=>{
+   e.preventDefault()
+   const body=new FormData(e.currentTarget)
+   task.run(async()=>{await submit(path,body);retry()})
+ }}><label>Document type (declared by uploader){data?.requiredDocTypes?.length
+   ?<select required name="docType">{data.requiredDocTypes.map(t=><option key={t} value={t}>{t}</option>)}</select>
+   :<input required name="docType" maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]*" title="Letters, numbers, spaces, dots, underscores or hyphens"/>}</label>
+  <p><small>Declaring a type does not verify the document; staff review decides.</small></p>
+  <label>PNG up to 2 MB<input type="file" required name="file" accept="image/png"/></label><button type="submit" disabled={task.busy}>{task.busy?'Attaching…':'Attach'}</button></form>
+ :<fieldset disabled><legend>Attach evidence</legend><p role="status">Secure uploads are disabled, so no file can be attached here and nothing you select would be uploaded. This stays off until an approved scanner, private storage and retention are configured.</p>
+  <label>PNG up to 2 MB<input type="file" name="file" accept="image/png"/></label><button type="button" disabled>Attach (unavailable)</button></fieldset>)}
+ <Alert>{error||task.error}</Alert>{error&&<button type="button" onClick={retry}>Retry attachments</button>}</details>
+}

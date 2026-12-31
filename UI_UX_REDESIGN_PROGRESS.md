@@ -1,0 +1,6 @@
+**31 December 2026 update:** [Remediation, nested Edge tests and screenshots](LATEST_REMEDIATION_PROGRESS.md) supersede earlier exact-point-only and overview-only limitations. No live activation.
+
+# Local redesign checkpoint
+Verified all seven extracted Tranche 16 JavaScript files by hash before edits. Baseline 156/156. After routing work 158/158 server tests (isolated fixtures); mocked Places selection 1/1; local Vite build and Edge smoke passed.
+Changed client/src/main.jsx, styles/brand.css, components/Logo.jsx, dashboard/DashboardShell.jsx, Operations.jsx, customer/Search.jsx, LocationInput.jsx and places.js; public SVG assets, Vite copy list, HTML and Vercel CSP; server/v2/engine.js, policies.js and serviceRoutes.js. Added client/responsive.mjs, client/places.test.mjs and server/test/serviceRoutes.test.js.
+Partial implementation. Existing Tranche 16 screens retained. Outstanding: complete source/document and live brand review, nested-screen redesign and screenshots, checkout/chatbot/records brand pass, saved address management, results filtering and table UX, server validation for arbitrary addresses, end-to-end dynamic quote/hold conflict fixtures and live provider verification. No production changes or paid calls.

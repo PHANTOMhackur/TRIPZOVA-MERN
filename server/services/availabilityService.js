@@ -224,10 +224,7 @@ async function replaceVehicleDates({
             try {
                 await VehicleReservation.insertMany(oldReservations, { ordered: false });
             } catch (restoreError) {
-                console.error(
-                    "Unable to restore previous vehicle reservations:",
-                    restoreError.message
-                );
+                console.warn('{"event":"legacy.reservation.warning"}');
             }
         }
 
@@ -284,9 +281,7 @@ async function syncActiveBookingReservations() {
                 tripType: booking.tripType
             });
         } catch (error) {
-            console.warn(
-                `Skipping reservation sync for booking ${booking._id}: ${error.message}`
-            );
+            console.warn('{"event":"legacy.reservation.warning"}');
             continue;
         }
 
@@ -313,9 +308,7 @@ async function syncActiveBookingReservations() {
             } catch (error) {
                 // If old data already contains two overlapping bookings,
                 // preserve the first reservation and log the conflict.
-                console.warn(
-                    `Reservation sync conflict for vehicle ${booking.vehicle} on ${dateKey}: ${error.message}`
-                );
+                console.warn('{"event":"legacy.reservation.warning"}');
             }
         }
     }

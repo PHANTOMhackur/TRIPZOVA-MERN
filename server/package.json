@@ -8,7 +8,10 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "create-admin": "node createAdmin.js",
-    "migrate": "node scripts/migrateDatabase.js"
+    "demo:seed": "node scripts/demo-seed.js",
+    "migrate": "node scripts/migrateDatabase.js",
+    "test:customer": "node --test test/customer.browser.cjs",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -21,11 +24,14 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.3",
     "multer": "^2.4.0",
-    "nodemailer": "^7.0.6",
+    "nodemailer": "^11.4.1",
+    "otpauth": "^9.6.0",
     "passport": "^0.7.0",
-    "passport-google-oauth20": "^2.0.0"
+    "passport-google-oauth20": "^2.0.0",
+    "pngjs": "^7.0.0"
   },
   "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0",
     "nodemon": "^3.1.10"
   }
 }

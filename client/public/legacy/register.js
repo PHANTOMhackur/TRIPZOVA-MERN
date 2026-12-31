@@ -108,9 +108,7 @@ document.addEventListener(
     "DOMContentLoaded",
     function () {
 
-        console.log(
-            "TRIPZOVA registration page loaded."
-        );
+
 
         waitForMSG91();
 
@@ -145,19 +143,11 @@ function waitForMSG91() {
 
                     clearInterval(timer);
 
-                    console.log(
-                        "MSG91 sendOtp available."
-                    );
 
-                    console.log(
-                        "MSG91 verifyOtp:",
-                        typeof window.verifyOtp
-                    );
 
-                    console.log(
-                        "MSG91 retryOtp:",
-                        typeof window.retryOtp
-                    );
+
+
+
 
                     return;
 
@@ -170,9 +160,7 @@ function waitForMSG91() {
 
                     clearInterval(timer);
 
-                    console.error(
-                        "MSG91 methods were not loaded."
-                    );
+
 
                     showError(
                         "Phone verification service could not be loaded. Please refresh the page."
@@ -480,16 +468,10 @@ if (sendOtpBtn) {
                 );
 
 
-            console.log(
-                "Phone entered:",
-                phoneInput.value
-            );
 
 
-            console.log(
-                "Phone sent to MSG91:",
-                phone
-            );
+
+
 
 
             /* -----------------------------------------
@@ -518,9 +500,7 @@ if (sendOtpBtn) {
                 "function"
             ) {
 
-                console.error(
-                    "MSG91 sendOtp is unavailable."
-                );
+
 
                 showError(
                     "Phone verification service is still loading. Please wait a moment and try again."
@@ -556,10 +536,7 @@ if (sendOtpBtn) {
 
                     function (data) {
 
-                        console.log(
-                            "MSG91 OTP resent:",
-                            data
-                        );
+
 
                         otpRequestInProgress = false;
 
@@ -591,10 +568,7 @@ if (sendOtpBtn) {
 
                     function (error) {
 
-                        console.error(
-                            "MSG91 Retry OTP error:",
-                            error
-                        );
+
 
                         otpRequestInProgress = false;
 
@@ -657,10 +631,7 @@ if (sendOtpBtn) {
 
                     function (data) {
 
-                        console.log(
-                            "MSG91 OTP sent:",
-                            data
-                        );
+
 
 
                         otpRequestInProgress =
@@ -727,10 +698,7 @@ if (sendOtpBtn) {
 
                     function (error) {
 
-                        console.error(
-                            "MSG91 Send OTP error:",
-                            error
-                        );
+
 
 
                         otpRequestInProgress =
@@ -759,10 +727,7 @@ if (sendOtpBtn) {
 
             catch (error) {
 
-                console.error(
-                    "MSG91 sendOtp exception:",
-                    error
-                );
+
 
 
                 otpRequestInProgress =
@@ -854,9 +819,7 @@ if (verifyOtpBtn) {
                 "function"
             ) {
 
-                console.error(
-                    "MSG91 verifyOtp is unavailable."
-                );
+
 
                 showError(
                     "Phone verification service is not ready. Please refresh the page."
@@ -891,10 +854,7 @@ if (verifyOtpBtn) {
 
                     function (data) {
 
-                        console.log(
-                            "MSG91 OTP verified:",
-                            data
-                        );
+
 
 
                         otpVerifyInProgress =
@@ -991,26 +951,16 @@ if (verifyOtpBtn) {
                         );
 
 
-                        console.log(
-                            "Phone verification complete."
-                        );
 
 
-                        console.log(
-                            "MSG91 access token:",
-                            msg91AccessToken
-                                ? "received"
-                                : "not returned"
-                        );
+
+
 
                     },
 
                     function (error) {
 
-                        console.error(
-                            "MSG91 Verify OTP error:",
-                            error
-                        );
+
 
 
                         otpVerifyInProgress =
@@ -1039,10 +989,7 @@ if (verifyOtpBtn) {
 
             catch (error) {
 
-                console.error(
-                    "MSG91 verifyOtp exception:",
-                    error
-                );
+
 
 
                 otpVerifyInProgress =
@@ -1382,11 +1329,11 @@ if (registerForm) {
             ----------------------------------------- */
 
             if (
-                password.length < 6
+                password.length < 8
             ) {
 
                 showError(
-                    "Password must be at least 6 characters."
+                    "Password must be at least 8 characters."
                 );
 
                 return;
@@ -1449,9 +1396,6 @@ if (registerForm) {
 
                 role:
                     registrationType,
-
-                phoneVerified:
-                    true,
 
                 msg91AccessToken:
                     msg91AccessToken
@@ -1527,24 +1471,13 @@ if (registerForm) {
 
             try {
 
-                console.log(
-                    "Sending registration to TRIPZOVA backend..."
-                );
 
-                console.log(
-                    "Registration email:",
-                    email
-                );
 
-                console.log(
-                    "Registration phone:",
-                    "+" + phone
-                );
 
-                console.log(
-                    "Registration role:",
-                    registrationType
-                );
+
+
+
+
 
                 const response = await fetch(
                     "/api/users/register",
@@ -1578,23 +1511,14 @@ if (registerForm) {
 
                 catch (jsonError) {
 
-                    console.error(
-                        "Registration response was not JSON:",
-                        jsonError
-                    );
+
 
                 }
 
 
-                console.log(
-                    "TRIPZOVA registration status:",
-                    response.status
-                );
 
-                console.log(
-                    "TRIPZOVA registration response:",
-                    data
-                );
+
+
 
 
                 /* -----------------------------------------
@@ -1735,10 +1659,7 @@ if (registerForm) {
 
             catch (error) {
 
-                console.error(
-                    "Registration error:",
-                    error
-                );
+
 
 
                 showError(
@@ -1858,10 +1779,7 @@ function showError(text) {
 
 function getMSG91Error(error) {
 
-    console.error(
-        "Full MSG91 error:",
-        error
-    );
+
 
 
     if (!error) {

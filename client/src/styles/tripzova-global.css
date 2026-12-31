@@ -1,10 +1,145 @@
+/*
+ * TRIPZOVA design-token layer. Tranche 16 (owner brief, Figma forgotten):
+ * light marketplace palette bg #F6F9F8 / surface #FFF / ink #172033 /
+ * primary #076D65 / primary-dark #065A53 / mint #DDF3EE / amber #F5A623 /
+ * border #E5E7EB / muted #596273. (Tranche 2; Figma-verified in Tranche 7.)
+ *
+ * Provenance: FIGMA_TOKENS_VERIFIED.md at the project root. On 30 Dec 2026
+ * the signed-in Figma file was inspected read-only: it has NO variables and
+ * no local styles, so values below are literal layer values read from named
+ * frames (City Studio 390, Studio 390/820/1440). Verified: ink #102e31,
+ * accent #00796e, deep #0b3636, mint #90ebd5, pale #e0f6ef, line #dce8e6,
+ * muted #52696b, paper #f6f8f8, Inter type, button radius 15 / height 54,
+ * card radius 22, input radius 11 / height 51. Still code-verified only:
+ * cyan #39b9ad (not observed in Figma), accent-hover, warning pair,
+ * backdrop, shadows, spacing scale, focus width. Inter Variable is self-hosted via
+ * @fontsource-variable/inter (Tranche 8, owner-approved); no external
+ * font requests and no Manrope dependence remain.
+ *
+ * Consumption: tokens live on :root so every surface (customer, ops, admin)
+ * can use var(--tz-*) — with a literal fallback when a stylesheet might load
+ * without this file. The scoped .tz aliases below keep tracking
+ * customer.css, where --radius/--gap shrink at <=680px.
+ *
+ * Breakpoints cannot be CSS variables inside @media; --tz-bp-* are
+ * documentation values only. Figma frame widths: 390 / 820 / 1440.
+ */
 :root {
-  --tripzova-cyan: #39b9ad;
-  --tripzova-cyan-dark: #2ca297;
+  /* Legacy names (kept: index.html loader + older CSS reference these). */
+  --tripzova-cyan: #076D65;
+  --tripzova-cyan-dark: #065A53;
+
+  /* Colour — Figma-verified literals (see header). */
+  --tz-cyan: #076D65;            /* code only; NOT observed in Figma */
+  --tz-cyan-dark: #065A53;
+  --tz-ink: #172033;             /* body text */
+  --tz-accent: #076D65;          /* links, primary actions, focus */
+  --tz-accent-hover: #065A53;    /* primary hover (shipped literal) */
+  --tz-deep: #172033;            /* dark card / rail */
+  --tz-mint: #DDF3EE;            /* emphasis on dark */
+  --tz-pale: #DDF3EE;            /* chip / secondary button bg */
+  --tz-line: #E5E7EB;            /* borders, dividers */
+  --tz-muted: #596273;           /* secondary text (5.65:1 on paper) */
+  --tz-paper: #F6F9F8;           /* page background */
+  --tz-surface: #fff;            /* card background (white: corroborated) */
+  --tz-on-accent: #fff;          /* text on --tz-accent (5.3:1) */
+  --tz-on-deep: #DDF3EE;         /* secondary text on --tz-deep */
+  --tz-warning-bg: #FEF3DC;      /* shipped warning pair (7.27:1) */
+  --tz-warning-ink: #7A4A00;
+  --tz-backdrop: #071f24a6;      /* dialog backdrop (shipped literal) */
+  --tz-selection: rgba(57, 185, 173, .20);
+  --tz-amber: #F5A623;           /* Tranche 16 sparing accent (pin, tabs, dock) */
+  --tz-accent-dark: #065A53;     /* text-safe primary (AA on white) */
+  --tz-border: #E5E7EB;
+
+  /* Type — Inter verified in Figma (Bold/Regular, line-height Auto);
+     sizes below mix verified literals with shipped clamps. */
+  --tz-font: 'Inter Variable', Inter, system-ui, sans-serif;
+  --tz-text-xs: 12px;
+  --tz-text-sm: 13px;
+  --tz-text-md: 14px;
+  --tz-text-base: 15px;
+  --tz-text-input: 16px;         /* >=16px avoids iOS focus zoom */
+  --tz-text-lg: clamp(15px, 1.14vw, 19px);
+  --tz-text-h2: clamp(23px, 2.1vw, 32px);
+  --tz-text-h1: clamp(32px, 3.1vw, 44px);
+  --tz-text-display: clamp(55px, 5vw, 72px);
+  --tz-weight-body: 400;
+  --tz-weight-strong: 700;
+  --tz-weight-heavy: 700;
+  --tz-weight-display: 700;
+  --tz-leading-tight: 1.13;
+  --tz-leading-body: 1.55;
+  --tz-leading-prose: 1.65;
+  --tz-tracking-display: -.055em;
+  --tz-tracking-eyebrow: .14em;
+
+  /* Spacing — shipped recurring literals on a 2/4px grid. */
+  --tz-space-1: 4px;
+  --tz-space-2: 8px;
+  --tz-space-3: 12px;
+  --tz-space-4: 16px;
+  --tz-space-5: 20px;
+  --tz-space-6: 24px;
+  --tz-space-8: 32px;
+  --tz-space-10: 42px;           /* section padding (shipped literal) */
+  --tz-space-12: 56px;
+  --tz-gap: 20px;                /* stack/form gap; 16px <=680px via .tz */
+
+  /* Radius — button 15, card/panel 22, input 11 verified; rest shipped. */
+  --tz-radius-sm: 10px;          /* aside links, offer icon, warning */
+  --tz-radius-control: 11px;     /* inputs, brand mark */
+  --tz-radius-button: 15px;      /* buttons (verified) */
+  --tz-radius-picker: 13px;
+  --tz-radius-media: 14px;       /* car gallery, ops rail */
+  --tz-radius-card: 16px;        /* photos, compare, skeleton */
+  --tz-radius: 22px;             /* panel/box/dialog (verified); 16px <=680px via .tz */
+  --tz-radius-pill: 999px;
+
+  /* Shadow — the three shipped elevations, named. */
+  --tz-shadow-panel: 0 12px 36px #1b484510;
+  --tz-shadow-menu: 0 10px 18px #183c3820;
+  --tz-shadow-raised: 0 5px 20px #122d3233;
+
+  /* Focus — accent everywhere (was #da8510 / #008374 / faint cyan rgba;
+     cyan on white is only 2.41:1, accent on white is 5.3:1). */
+  --tz-focus: #065A53;
+  --tz-focus-width: 3px;
+  --tz-focus-offset: 2px;
+
+  /* Layout / targets. */
+  --tz-container: 1260px;
+  --tz-header-height: 80px;
+  --tz-target: 44px;             /* minimum touch target */
+  --tz-target-primary: 54px;
+  --tz-target-input: 51px;
+  --tz-bp-mobile: 680px;         /* documentation only (see header note) */
+  --tz-bp-tablet: 820px;
+  --tz-bp-nav: 1050px;
+  --tz-bp-wide: 1440px;
+}
+
+/*
+ * Scoped aliases tracking the .tz definitions in customer.css, so the
+ * <=680px --radius/--gap shrink flows into --tz-radius/--tz-gap there.
+ * Values are identical to :root at desktop widths.
+ */
+.tz {
+  --tz-ink: var(--ink);
+  --tz-accent: var(--accent);
+  --tz-deep: var(--deep);
+  --tz-mint: var(--mint);
+  --tz-pale: var(--pale);
+  --tz-line: var(--line);
+  --tz-muted: var(--muted);
+  --tz-paper: var(--paper);
+  --tz-radius: var(--radius);
+  --tz-gap: var(--gap);
+  --tz-focus: var(--accent);
 }
 
 ::selection {
-  background: rgba(57, 185, 173, .22);
+  background: var(--tz-selection);
   color: #172033;
 }
 
@@ -16,13 +151,17 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 
-button:focus-visible,
+/* One visible, high-contrast focus ring on every interactive element,
+   including summary/[tabindex] which the old selector list missed. */
 a:focus-visible,
+button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
-  outline: 3px solid rgba(57, 185, 173, .24);
-  outline-offset: 2px;
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: var(--tz-focus-width) solid var(--tz-focus);
+  outline-offset: var(--tz-focus-offset);
 }
 
 * {
@@ -32,6 +171,25 @@ textarea:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Windows High Contrast / forced colours: keep focus and borders visible
+   when backgrounds and shadows are stripped. */
+@media (forced-colors: active) {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: var(--tz-focus-width) solid Highlight;
+  }
 }
 
 /* Small interaction polish shared by the migrated React application. */

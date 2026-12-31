@@ -124,7 +124,7 @@ const searchVehicles = async (req, res) => {
             data: results
         });
     } catch (error) {
-        console.error("Vehicle search error:", error);
+
 
         return res.status(500).json({
             success: false,
@@ -204,7 +204,7 @@ const getVehicleDetails = async (req, res) => {
             }
         });
     } catch (error) {
-        console.error("Vehicle details error:", error);
+
 
         return res.status(500).json({
             success: false,
@@ -269,11 +269,11 @@ const getVehicleAvailability = async (req, res) => {
                 : "Vehicle is available for the selected date(s)."
         });
     } catch (error) {
-        console.error("Vehicle availability error:", error);
+
 
         return res.status(400).json({
             success: false,
-            message: error.message || "Unable to check vehicle availability."
+            message: "Unable to check vehicle availability."
         });
     }
 };

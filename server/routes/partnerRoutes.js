@@ -30,6 +30,7 @@ const router = express.Router();
 
 router.use(authMiddleware);
 router.use(partnerMiddleware);
+router.use((req,res,next) => req.path === '/profile' ? next() : require('../v2/session').allow('partner')(req,res,next));
 
 
 // =====================================================

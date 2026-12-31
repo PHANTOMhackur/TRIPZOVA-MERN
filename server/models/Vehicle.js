@@ -190,6 +190,13 @@ vehicleSchema.index({
     availabilityStatus: 1
 });
 
+vehicleSchema.add({
+    branch: {type:mongoose.Schema.Types.ObjectId,ref:'Branch'}, canonicalRegistration:String,
+    modelKey:String, categoryKey:String, luggageCapacity:{type:Number,min:0},
+    features:{type:[String],default:undefined}, documentsUntil:Date, version:{type:Number,default:0}
+});
+vehicleSchema.index({canonicalRegistration:1},{unique:true,partialFilterExpression:{canonicalRegistration:{$type:'string'}}});
+vehicleSchema.index({branch:1,vehicleStatus:1,categoryKey:1,seatCapacity:1});
 module.exports = mongoose.model(
     "Vehicle",
     vehicleSchema

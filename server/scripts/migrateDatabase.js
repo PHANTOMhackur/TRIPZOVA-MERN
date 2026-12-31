@@ -1,27 +1,26 @@
-const mongoose = require('mongoose');
-require('dotenv').config();
-
-const SOURCE = process.env.LEGACY_MONGO_URI;
-const TARGET = process.env.MONGO_URI;
-const COLLECTIONS = ['users', 'partnerprofiles', 'vehicles', 'bookings', 'vehiclereservations', 'contactmessages'];
-
-async function migrate() {
-  if (!SOURCE || !TARGET) throw new Error('Set LEGACY_MONGO_URI and MONGO_URI before running migration.');
-  if (SOURCE === TARGET) {
-    console.log('Source and target MongoDB are identical; no migration is required.');
-    return;
-  }
-  const source = mongoose.createConnection(SOURCE);
-  const target = mongoose.createConnection(TARGET);
-  await Promise.all([source.asPromise(), target.asPromise()]);
-  for (const name of COLLECTIONS) {
-    const docs = await source.collection(name).find({}).toArray();
-    if (!docs.length) { console.log(`${name}: 0 documents`); continue; }
-    await target.collection(name).deleteMany({});
-    await target.collection(name).insertMany(docs, { ordered: false });
-    console.log(`${name}: migrated ${docs.length}`);
-  }
-  await Promise.all([source.close(), target.close()]);
+// Offline dry run only. Never load dotenv, connect to MongoDB, or write to the input.
+const fs = require('node:fs');
+function plan({users=[],vehicles=[],bookings=[]}) {
+  const collisions = values => values.length - new Set(values).size;
+  const registrations = vehicles.map(v=>String(v.vehicleNumber||'').toUpperCase().replace(/[^A-Z0-9]/g,'')).filter(Boolean);
+  // Propose additive updates by count only. Never export identity or vehicle data.
+  return {dryRun:true,
+    proposed:{vehicleHeads:vehicles.filter(v=>v._id).length,
+      missingBookingVersion:bookings.filter(b=>b.version==null).length,
+      missingVehicleVersion:vehicles.filter(v=>v.version==null).length,
+      registrationBackfills:vehicles.filter(v=>v.vehicleNumber && !v.canonicalRegistration).length},
+     users:users.length,vehicles:vehicles.length,bookings:bookings.length,
+    missingAuthVersion:users.filter(u=>u.authVersion==null).length,
+    explicitNullSubjects:users.filter(u=>u.googleId===null).length,
+    duplicateSubjects:collisions(users.map(u=>u.googleId).filter(Boolean)),
+    registrationConflicts:collisions(registrations),
+    missingRegistration:vehicles.length-registrations.length,
+    activeForManualScheduleReview:bookings.filter(b=>['pending','confirmed'].includes(b.bookingStatus)).length};
 }
-
-migrate().catch((error) => { console.error(error); process.exit(1); });
+if (require.main === module) {
+  const file = process.argv[2];
+  if (!file || !file.endsWith('.json') || process.argv.length !== 3) throw Error('Expected one offline fixture.json; no apply mode');
+  try { console.log(JSON.stringify(plan(JSON.parse(fs.readFileSync(file,'utf8'))))); }
+  catch { console.error('Invalid offline snapshot'); process.exitCode=1; }
+}
+module.exports = plan;

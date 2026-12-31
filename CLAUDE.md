@@ -1,0 +1,29 @@
+# TRIPZOVA — working notes for Claude
+
+Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer, partner, driver, admin.
+
+## Layout
+- `client/` React 19 + Vite. Entry `src/main.jsx` (fails closed unless the API reports V2). Customer site `src/customer/`, `Admin.jsx`, `Operations.jsx` (partner + driver), `dashboard/`, `Help.jsx` (chatbot).
+- `client/api/` synthetic demo API for Vercel previews only; refuses production. State lives in one cookie, max 4096 bytes.
+- `server/v2/` Express 5 + Mongoose engine: `engine.js` booking, `pricing.js`, `serviceRoutes.js` Google places/routes, `paymentRoutes.js`, `policies.js`, `staff.js` MFA.
+- `client/src/pages`, `client/public/legacy`: old pages, not imported. Do not extend.
+
+## Design
+- Tokens: `styles/brand.css`. Composition, depth and motion: `styles/experience.css` (loads last). Light teal/navy, Inter.
+- Hero vehicle: `scene/vehicle.js`, hand-written WebGL, no library or licensed asset. Static `public/travel/hero-vehicle.webp` is shown for reduced motion, save-data, weak devices and no WebGL. Never present it as a partner's car.
+
+## Rules
+- Integer paise. Fares, availability, roles and payment status come from the server only.
+- Money received = acknowledged cash + captured online. `net_pending` deliberately subtracts cash only: online money is held by the platform.
+- Payments are demo/test; live keys are refused; production forces `disabled`.
+- Commission default 5%, cap 7.5%. Do not activate policies, rates or service areas without the owner.
+- Never invent ratings, counts, availability or live tracking.
+- Never commit `.env`. Never point local tools at production MongoDB.
+
+## Commands
+- Server tests: `cd server && npm test` (disposable MongoDB)
+- Browser tests (Edge): `node --test test/customer.browser.cjs test/ops.browser.cjs`
+- Build: `TRIPZOVA_DEPLOY_TARGET=local npm --prefix client run build`
+
+## Going live
+Backend first, then frontend: `docs/CUTOVER_ROLLBACK.md`. With a legacy-mode API the new frontend shows "Booking is not available yet". Production uses `client/vercel.production.json`.

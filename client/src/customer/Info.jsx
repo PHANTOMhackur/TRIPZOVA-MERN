@@ -1,0 +1,32 @@
+import {Link,useLocation} from 'react-router-dom'
+import {useState} from 'react'
+import {Alert,Button,Field,Workspace,Card,useTask} from './ui'
+import {useAuth} from '../context/AuthContext'
+import axios from 'axios'
+const pages={
+  '/how-it-works':['How Tripzova works','Choose pickup and drop-off locations, set your travel time and compare offers. Review the itemised fare and hold a vehicle before you submit. A request is not confirmed until My trips says Confirmed.','/','Find rides'],
+  '/about':['About Tripzova','Tripzova connects passengers with local operators for chauffeur-driven journeys. Compare the car, luggage space and total fare before choosing your ride.','/how-it-works','How it works'],
+  '/partners':['Partner with us','Apply as a travel business or commercial owner. Provide your contact details, city and business address. Registration does not approve an operator or activate a vehicle.','/register?role=partner','Start a partner application'],
+  '/terms':['Terms and conditions','Approved terms have not been published here. The information on this website describes the booking process and is not a final agreement. Contact the team before making a commitment.'],
+  '/privacy':['Privacy policy','The final privacy notice is pending approval. The booking flow uses session cookies, contact details and trip information. Contact the team for data access or account requests. Never send a password, OTP or identity document in the contact form.'],
+  '/cancellation-policy':['Cancellation and refunds','This is a process guide, not final legal terms. Check the quote for applicable fees. Before cancelling, review the current fee and refund due in My trips. A refund obligation is not a completed transfer.'],
+  '/unavailable':['Service unavailable','This journey is not currently listed. Choose another supported destination or check again later.','/','Change journey'],
+  '/tours':['Tours','Tripzova currently offers chauffeur-driven rides only. Tour packages are not available for online booking.','/','Book a ride']
+}
+function Contact(){
+  const {user}=useAuth(),task=useTask(),[sent,set]=useState(false)
+  const reference=new URLSearchParams(location.search).get('trip')
+  return <Workspace title="Contact support"><Card>{sent?<p role="status">Your message was saved. This is an enquiry, not a tracked case.</p>:<form onSubmit={e=>{
+    e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget))
+    task.run(async()=>{await axios.post('/api/contact',body,{timeout:15000});set(true)})
+  }}><p>For questions and complaints. Private safety reporting and tracked cases are not available here, and this form is not monitored for emergencies. If anyone is in immediate danger, call 112 (local emergency services) now.</p>
+  <Field title="Name" name="name" autoComplete="name" defaultValue={user?.firstName}/><Field title="Email" type="email" name="email" autoComplete="email" defaultValue={user?.email}/><Field title="Subject" name="subject" defaultValue={reference?'Trip '+reference:''}/>
+  <label>Message<textarea name="message" rows={5} required maxLength={1500}/></label><Alert>{task.error}</Alert><Button type="submit" disabled={task.busy}>Send enquiry</Button></form>}</Card></Workspace>
+}
+export default function Info(){
+  const {pathname:path}=useLocation()
+  if(['/contact','/support','/complaints'].includes(path))return <Contact/>
+  if(['/faq','/help'].includes(path))return <Workspace title="Help centre"><Card>{[['Is my ride confirmed?','Check the current state in My trips. Held or requested rides are not confirmed.'],['Can I change my pickup?','On eligible trips, request a new quote and review it before accepting.'],['How can I pay?','Choose cash when shown at review. Online payment, where shown on your trip, is currently demo/test mode only — no real money moves.'],['When can I contact my driver?','Contact appears in the trip details only after acceptance and within the permitted time window.']].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}<Link to="/contact">Contact support</Link></Card></Workspace>
+  const [title,text,to,cta]=pages[path]||['Page not found','This page is unavailable.','/','Back home']
+  return <Workspace title={title}><Card><p>{text}</p><Link className="primary" to={to||'/contact'}>{cta||'Contact us'}</Link></Card></Workspace>
+}

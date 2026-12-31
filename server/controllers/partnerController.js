@@ -93,7 +93,7 @@ async function getMyProfile(req, res) {
             profile
         });
     } catch (error) {
-        console.error("Get partner profile error:", error);
+
 
         return res.status(500).json({
             message: "Unable to load partner profile."
@@ -233,7 +233,7 @@ async function updateMyProfile(req, res) {
             profile: populatedProfile
         });
     } catch (error) {
-        console.error("Update partner profile error:", error);
+
 
         return res.status(500).json({
             message: "Unable to update partner profile."
@@ -336,7 +336,7 @@ async function getMyVehicles(req, res) {
             vehicles: enrichedVehicles
         });
     } catch (error) {
-        console.error("Get partner vehicles error:", error);
+
 
         return res.status(500).json({
             message: "Unable to load vehicles."
@@ -533,7 +533,7 @@ async function addVehicle(req, res) {
             vehicle
         });
     } catch (error) {
-        console.error("Add vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Unable to add vehicle."
@@ -736,7 +736,7 @@ async function updateVehicle(req, res) {
             vehicle
         });
     } catch (error) {
-        console.error("Update vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Unable to update vehicle."
@@ -805,7 +805,7 @@ async function updateVehicleAvailability(req, res) {
             vehicle
         });
     } catch (error) {
-        console.error("Update vehicle availability error:", error);
+
 
         return res.status(500).json({
             message: "Unable to update vehicle availability."
@@ -851,7 +851,7 @@ async function deleteVehicle(req, res) {
             message: "Vehicle deleted successfully."
         });
     } catch (error) {
-        console.error("Delete vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Unable to delete vehicle."
@@ -884,7 +884,7 @@ async function getMyVehicleById(req, res) {
             vehicle
         });
     } catch (error) {
-        console.error("Get partner vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Unable to load vehicle."
@@ -1170,10 +1170,7 @@ async function getPartnerDashboard(req, res) {
 
     } catch (error) {
 
-        console.error(
-            "Partner dashboard error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:

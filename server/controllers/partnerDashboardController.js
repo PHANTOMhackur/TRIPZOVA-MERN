@@ -172,10 +172,7 @@ const getPartnerDashboard = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Partner dashboard error:",
-            error
-        );
+
 
         return res.status(500).json({
 

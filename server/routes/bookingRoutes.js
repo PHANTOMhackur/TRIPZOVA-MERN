@@ -19,27 +19,30 @@ const router = express.Router();
 
 // All booking routes require login
 router.use(authMiddleware);
+const { allow } = require('../v2/session');
+const customer = allow('customer','traveller');
+const partner = allow('partner');
 
 
 // Customer
-router.post("/", createBooking);
-router.get("/my", getMyBookings);
+router.post("/", customer, createBooking);
+router.get("/my", customer, getMyBookings);
 
 
 // Partner
-router.get("/partner", getPartnerBookings);
-router.put("/:id/accept", acceptBooking);
-router.put("/:id/reject", rejectBooking);
-router.put("/:id/complete", completeBooking);
+router.get("/partner", partner, getPartnerBookings);
+router.put("/:id/accept", partner, acceptBooking);
+router.put("/:id/reject", partner, rejectBooking);
+router.put("/:id/complete", partner, completeBooking);
 
 
 // Customer cancellation / self-service edit (within 5-minute window)
-router.put("/:id/cancel", cancelBooking);
-router.put("/:id", updateBooking);
+router.put("/:id/cancel", customer, cancelBooking);
+router.put("/:id", customer, updateBooking);
 
 
 // Customer / Partner / Admin
-router.get("/:id", getBookingById);
+router.get('/:id', allow('customer','traveller','partner','admin'), getBookingById);
 
 
 module.exports = router;

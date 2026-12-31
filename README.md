@@ -532,3 +532,47 @@ GET   /api/contact                         # admin only
 - `GET /api/contact` — admin-only support-message feed.
 
 `Booked` is intentionally computed from active reservations rather than being a partner-controlled value. This prevents a partner from accidentally overriding a real reservation.
+
+## College demo (local, one command seed)
+
+TRIPZOVA is presented as a college project demo: Razorpay **demo** payments
+(no real money; live mode is hard-refused in code), synthetic Surat data,
+and demo-only accounts. No aggregator licence is needed for a college demo
+(see `docs/COLLEGE_PROJECT_LICENSING.md`).
+
+Prerequisite: local MongoDB running as a single-node replica set named
+`tz_demo` (booking transactions need a replica set), e.g.
+`mongod --replSet tz_demo --dbpath <local-data-dir>` then `rs.initiate()` once
+in `mongosh`.
+
+```powershell
+npm run install:all
+npm run demo:seed
+```
+
+The seed refuses production/non-local targets, never reads `.env`, and
+prints the exact server env block to use. Demo logins (LOCAL DEMO ONLY,
+never reuse elsewhere; all `@example.invalid`):
+
+| Role | Email | Password |
+|---|---|---|
+| Customer | demo-customer@example.invalid | TripzovaDemo@2026 |
+| Partner | demo-partner@example.invalid | TripzovaDemo@2026 |
+| Driver | demo-driver@example.invalid | TripzovaDemo@2026 |
+| Admin | demo-admin@example.invalid | TripzovaDemo@2026 |
+
+Admin MFA recovery code (single-use; re-running the seed restores it):
+`demo-recovery-code-tranche12`.
+
+Then start server and client in two terminals, using the env block printed
+by the seed (`NODE_ENV=development`, `TRIPZOVA_INVENTORY=v2`,
+`TRIPZOVA_PAYMENT_MODE=demo`, demo policy/document-policy JSON):
+
+```powershell
+npm run dev:server   # http://localhost:5000
+npm run dev:client   # http://localhost:5173
+```
+
+Sample booking `DEMO-0001` (Surat Station → Vesu) is seeded assigned to the
+demo driver. College deliverables: `docs/COLLEGE_PROJECT_REPORT.md`,
+`docs/VIVA_QA.md`, `docs/PRESENTATION_OUTLINE.md`.

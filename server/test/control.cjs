@@ -1,0 +1,121 @@
+﻿const assert=require('node:assert/strict')
+const M=require('../v2/models')
+module.exports=async function control({page,origin,accounts,session}){
+  await session('staff');await session('a');await session('owner')
+  const call=(who,path,body)=>fetch(origin+'/api/v2/'+path,{
+    method:body?'POST':'GET',headers:{origin,cookie:accounts[who].cookie,'content-type':'application/json'},
+    body:JSON.stringify(body)
+  })
+  const factor=require('../v2/core').secret()
+  await M.StaffAccess.create({user:accounts.staff._id,scopes:['operations','finance','content','support','access','settings'],codeDigests:[require('../v2/core').digest(factor)]})
+  assert.equal((await call('staff','control/safety')).status,403)
+  assert.equal((await call('staff','control/menu',{})).status,403)
+  assert.equal((await call('staff','control/verify',{code:factor})).status,200)
+  assert.equal((await call('staff','control/verify',{code:factor})).status,403)
+  assert.equal((await call('staff','control/accounts/'+accounts.staff._id,{action:'blocked',reason:'test'})).status,409)
+  const job=await M.Outbox.create({event:factor.slice(0,8),destination:'fixture',target:'fixture',requestId:'fixture',status:'dead',attempts:10})
+  assert.equal((await call('staff','control/jobs/'+job.id,{action:'retry',reason:'fixture'})).status,200)
+  assert.equal((await M.Outbox.findById(job.id)).status,'queued')
+  assert.equal((await call('staff','control/ledger?csv=1')).status,200)
+  await assert.rejects(M.Posting.updateOne({},{amountPaise:1}).exec(),/Immutable/)
+  const menu={greeting:'Welcome',fallback:'No answer',escalate:true,nodes:[
+    {id:'root',parent:'',enabled:true,archived:false,roles:['customer'],question:'Ride help',answer:''},
+    {id:'leaf',parent:'root',enabled:true,archived:false,roles:['customer'],question:'Trip information',answer:'Open your trips'}
+  ]}
+  const write=(revision,publish,content=menu)=>call('staff','control/menu',{revision,publish,menu:content})
+  assert.equal((await call('a','control/menu')).status,403)
+  const bad=structuredClone(menu);bad.nodes[0].parent='leaf'
+  assert.equal((await write(0,true,bad)).status,422)
+  assert.deepEqual((await Promise.all([write(0,false),write(0,false)])).map(r=>r.status).sort(),[200,409])
+  assert.equal((await call('a','help/menu')).status,404)
+  async function enter(alias,path){
+    await page.context().clearCookies()
+    await page.context().addCookies([{name:'tz_access',value:accounts[alias].cookie.split('=')[1],url:origin}])
+    await page.goto(origin+path)
+  }
+  async function shot(name,width){
+    for(const w of [390,820,1440]){
+      await page.setViewportSize({width:w,height:960})
+      await page.evaluate(()=>document.fonts.ready)
+      const stressed=await page.evaluate(()=>{
+        const container=document.querySelector('dialog[open],main,#customer-content')
+        if(!container)return false
+        const sample=container.querySelector('.metrics h2,.ride-option b,.box h2,h1,h2')
+        if(!sample)return true
+        const node=document.createElement('span')
+        node.textContent=' BookingRef'+('X'.repeat(120))+' INR 99,99,99,99,999.99 '+('Station Road, Surat, Gujarat, India '.repeat(4))
+        sample.append(node)
+        const fits=document.documentElement.scrollWidth<=innerWidth
+        node.remove()
+        return fits
+      })
+      assert.ok(stressed,name+' stress overflow '+w)
+      await page.waitForTimeout(450)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' overflow '+w)
+    }
+    await page.setViewportSize({width,height:900})
+    await page.evaluate(()=>document.fonts.ready)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
+    await page.screenshot({path:require('path').join(__dirname,'../../screenshots/'+name+'.png'),fullPage:true})
+  }
+  const click=name=>page.getByRole('button',{name,exact:true}).click()
+  await enter('staff','/admin/')
+  await page.getByText('Fleet status').waitFor()
+  await shot('dashboard',1440)
+  await shot('tablet',820)
+  assert.equal(await page.getByRole('link',{name:'Safety',exact:true}).count(),0)
+  await page.locator('.dash-burger').click();await page.locator('.dash-nav').getByRole('link',{name:'Settings',exact:true}).click()
+  await page.getByLabel('Policy JSON').waitFor()
+  await shot('settings',820)
+  await page.locator('.dash-burger').click();await page.locator('.dash-nav').getByRole('link',{name:'Reconcile',exact:true}).click()
+  await page.getByText('discrepancy',{exact:true}).waitFor()
+  await page.locator('.dash-burger').click();await page.locator('.dash-nav').getByText('Chatbot',{exact:true}).click()
+  await page.getByText(/revision 1/).waitFor()
+  await shot('editor',390)
+  await click('Add question')
+  await page.getByLabel('Question 3').fill('Archived fixture')
+  await page.getByLabel('Archived',{exact:true}).last().check()
+  await page.getByLabel('Enabled',{exact:true}).last().uncheck()
+  await page.getByRole('button',{name:/^Move question up:/}).last().click()
+  await click('Preview')
+  await click('Ride help')
+  await click('Trip information')
+  await page.getByRole('dialog').getByText('Open your trips').waitFor()
+  await page.keyboard.press('Escape')
+  await click('Publish')
+  await page.getByText(/revision 2/).waitFor()
+  assert.equal((await (await call('owner','help/menu')).json()).nodes.length,0)
+  await enter('a','/profile')
+  await page.getByLabel('City',{exact:true}).fill('Surat')
+  await click('Save profile')
+  await page.getByText('Profile updated').waitFor()
+  await enter('a','/')
+  await click('Open support');await click('Ride help');await click('Trip information')
+  await page.getByText('Open your trips',{exact:true}).waitFor()
+  await shot('answers',390)
+  await click('Contact support')
+  await page.getByLabel('Category',{exact:true}).fill('Complaint')
+  await page.getByLabel('Details',{exact:true}).fill('Test case')
+  await shot('support-ticket',390)
+  await click('Submit report')
+  await page.getByText('Report saved').waitFor()
+  const c=await M.HelpCase.findOne({owner:accounts.a._id})
+  assert.match(c.events[0].message,/Trip information/)
+  assert.equal((await call('owner','help/cases/'+c.id,{version:0,message:'test'})).status,409)
+  assert.equal((await call('staff','control/cases/'+c.id,{version:0,message:'private note',internal:true,status:'acknowledged',priority:'high'})).status,200)
+  assert.doesNotMatch(await (await call('a','help/cases')).text(),/private note/)
+  assert.equal((await call('a','help/cases',{kind:'safety',booking:c.id,category:'test',message:'test'})).status,403)
+  assert.equal((await write(2,true,{...menu,greeting:'Changed'})).status,200)
+  const old=await (await call('staff','control/menu?restore=2')).json()
+  assert.equal((await write(3,true,old.menu)).status,200)
+  assert.equal((await (await call('a','help/menu')).json()).greeting,'Welcome')
+  assert.equal(await M.AuditLog.countDocuments({action:'menu.publish'}),3)
+  const all={...menu,nodes:menu.nodes.map(n=>({...n,roles:['customer','partner','driver']}))}
+  assert.equal((await write(4,true,all)).status,200)
+  for(const [alias,path] of [['owner','/partner/'],['b','/driver/']]){
+    await session(alias);await enter(alias,path)
+    await click('Open support');await click('Ride help');await click('Trip information')
+    await page.getByRole('dialog').getByText('Open your trips').waitFor()
+    await page.keyboard.press('Escape')
+  }
+}

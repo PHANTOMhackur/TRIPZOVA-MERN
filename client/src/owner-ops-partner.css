@@ -1,0 +1,91 @@
+/* TRIPZOVA Tranche 5 (workstream B): partner settlements, driver declared
+   work, and the no-show report action (OwnerOpsPartner.jsx). Scoped under
+   .ops, consumes --tz-* tokens with shipped-value fallbacks. Layout is
+   checked against the 390 / 820 / 1440 frames: single column with a
+   two-up definition grid on phones, roomier grids from tablet up. */
+.ops .oop-row{padding:18px 0;border-bottom:1px solid var(--tz-line,#dce8e6);display:grid;gap:8px}
+.ops .oop-row:last-child{border-bottom:0;padding-bottom:0}
+.ops .oop-row h3{font-size:var(--tz-text-lg,17px);letter-spacing:-.02em}
+.ops .oop-chip{flex:none;background:var(--tz-pale,#e0f6ef);color:var(--tz-deep,#0b3636);
+ border-radius:var(--tz-radius-pill,999px);padding:5px 12px;
+ font-size:var(--tz-text-sm,13px);font-weight:var(--tz-weight-strong,750)}
+.ops .oop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));
+ gap:12px 16px;margin:4px 0 0}
+.ops .oop-grid dt{color:var(--tz-muted,#52696b);font-size:var(--tz-text-sm,13px);
+ font-weight:var(--tz-weight-strong,750)}
+.ops .oop-grid dd{margin:2px 0 0;font-weight:var(--tz-weight-strong,750);overflow-wrap:anywhere}
+.ops .oop-restricted{padding:14px;border-radius:var(--tz-radius-sm,10px);
+ background:var(--tz-warning-bg,#fff2df);color:var(--tz-warning-ink,#873900)}
+.ops .oop-notice{padding:14px;border-radius:var(--tz-radius-sm,10px);
+ background:var(--tz-pale,#e0f6ef);color:var(--tz-deep,#0b3636)}
+.ops .oop-pager{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.ops .oop-pager button{min-height:var(--tz-target,44px)}
+.ops .oop-pager span{color:var(--tz-muted,#52696b);font-size:var(--tz-text-sm,13px)}
+.ops .oop-form{display:grid;gap:12px}
+.ops .oop-form :is(input,select,textarea){min-height:var(--tz-target-input,48px);
+ font-size:var(--tz-text-input,16px)}
+.ops .oop-cols{display:grid;gap:12px}
+/* Checkbox rows: undo the full-width text-input sizing from customer.css
+   and keep the whole label a 44px target. */
+.ops .oop-check{display:flex;align-items:flex-start;gap:12px;min-height:var(--tz-target,44px);
+ cursor:pointer;padding:6px 0}
+.ops .oop-check input[type="checkbox"]{width:22px;height:22px;min-height:22px;flex:none;
+ padding:0;margin:2px 0 0;accent-color:var(--tz-accent,#00796e)}
+@media(min-width:681px){
+ .ops .oop-cols{grid-template-columns:1fr 1fr}
+ .ops .oop-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+}
+@media(min-width:1440px){
+ .ops .oop-grid{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:480px){
+ .ops .oop-grid{grid-template-columns:1fr 1fr;gap:10px 12px}
+ .ops .oop-pager button{flex:1}
+}
+@media(prefers-reduced-motion:reduce){
+ .ops .oop-row,.ops .oop-chip{transition:none!important}
+}
+/* Tranche 6: settlement dispute/payment-status actions, cancellation
+   review history, declared-work edit/delete. 44px targets throughout. */
+.ops .oop-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.ops .oop-actions>div{display:grid;gap:8px;flex:1 1 260px;min-width:0}
+.ops .oop-actions button{min-height:var(--tz-target,44px)}
+.ops .oop-actions .oop-form{flex:1 1 260px;min-width:0}
+.ops .oop-history{border-top:1px solid var(--tz-line,#dce8e6)}
+.ops .oop-history summary{cursor:pointer;padding:11px 0;min-height:var(--tz-target,44px);
+ box-sizing:border-box;font-weight:var(--tz-weight-strong,750)}
+.ops .oop-history ol{margin:0 0 8px;padding-left:20px;display:grid;gap:6px;
+ color:var(--tz-muted,#52696b);font-size:var(--tz-text-sm,13px);
+ line-height:var(--tz-leading-body,1.55)}
+.ops .oop-history strong{color:var(--tz-ink,#102e31)}
+@media(max-width:480px){
+ .ops .oop-actions button{flex:1}
+}
+
+/* ==== Tranche 14C ops/admin UI audit fixes (390 / 820 / 1440) ==== */
+/* The post-dispute notice was a third flex item squeezed beside the form;
+   the blocked-dispute explanation needs the same column width as the form. */
+.ops .oop-actions>.oop-notice{flex:1 1 100%}
+.ops .oop-actions>p{flex:1 1 260px;min-width:0;margin:0}
+.ops .oop-row .line>:is(h3){min-width:0}
+.ops .oop-row .oop-chip{margin-left:auto}
+.ops .oop-form textarea{max-width:100%;resize:vertical}
+@media(max-width:480px){
+  /* Pager: page status on its own line, Newer/Older equal below it,
+     instead of the status being crushed between two flex:1 buttons. */
+  .ops .oop-pager>span{order:-1;flex:1 1 100%;text-align:center}
+  .ops .oop-grid dd{font-size:14px}
+}
+
+/* ==== Tranche 16: partner/driver owner-ops inside the dashboard shell ==== */
+.tz.ops.dash .oop-row{background:#FBFDFC;border:1px solid #E5E7EB;border-radius:14px;
+  padding:16px 18px;margin-top:12px}
+.tz.ops.dash .oop-row:last-child{border-bottom:1px solid #E5E7EB;padding-bottom:16px}
+.tz.ops.dash .oop-chip{background:#DDF3EE;color:#065A53}
+.tz.ops.dash .oop-grid dt{color:#596273}
+.tz.ops.dash .oop-grid dd{min-width:0;overflow-wrap:anywhere}
+.tz.ops.dash .oop-notice{background:#DDF3EE;color:#172033;border-radius:12px}
+.tz.ops.dash .oop-restricted{background:#FFF6E5;color:#7A4D00;border:1px solid #F5D9A8;border-radius:12px}
+.tz.ops.dash .oop-check input[type="checkbox"]{accent-color:#076D65}
+@media(max-width:560px){.tz.ops.dash .oop-row{padding:14px}}
+@media(prefers-reduced-motion:reduce){.tz.ops.dash .oop-row{transition:none!important}}

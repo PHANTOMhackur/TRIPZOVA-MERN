@@ -42,9 +42,7 @@ function initMsg91WidgetIfNeeded() {
 
     if (typeof window.initSendOTP !== "function") {
 
-        console.error(
-            "MSG91 otp-provider.js has not loaded yet."
-        );
+
 
         return;
 
@@ -52,9 +50,7 @@ function initMsg91WidgetIfNeeded() {
 
     if (typeof window.configuration === "undefined") {
 
-        console.error(
-            "MSG91 configuration is missing."
-        );
+
 
         return;
 
@@ -470,10 +466,7 @@ if (sendOtpBtn) {
 
                     function (data) {
 
-                        console.log(
-                            "MSG91 OTP resent:",
-                            data
-                        );
+
 
                         loginPhoneVerified = false;
                         loginMsg91AccessToken = null;
@@ -491,10 +484,7 @@ if (sendOtpBtn) {
 
                     function (error) {
 
-                        console.error(
-                            "MSG91 Retry OTP error:",
-                            error
-                        );
+
 
                         setOtpStatus(
                             "Unable to resend OTP. Please try again.",
@@ -542,10 +532,7 @@ if (sendOtpBtn) {
 
                 function (data) {
 
-                    console.log(
-                        "MSG91 OTP sent:",
-                        data
-                    );
+
 
 
                     otpGroup.style.display =
@@ -568,10 +555,7 @@ if (sendOtpBtn) {
 
                 function (error) {
 
-                    console.error(
-                        "MSG91 Send OTP error:",
-                        error
-                    );
+
 
 
                     setOtpStatus(
@@ -592,10 +576,7 @@ if (sendOtpBtn) {
 
         } catch (error) {
 
-            console.error(
-                "OTP error:",
-                error
-            );
+
 
 
             setOtpStatus(
@@ -693,10 +674,7 @@ if (verifyOtpBtn) {
 
                 async function (data) {
 
-                    console.log(
-                        "MSG91 OTP verified:",
-                        data
-                    );
+
 
 
                     /*
@@ -709,10 +687,7 @@ if (verifyOtpBtn) {
 
                     if (!loginMsg91AccessToken) {
 
-                        console.error(
-                            "MSG91 response did not contain an access token:",
-                            data
-                        );
+
 
 
                         loginPhoneVerified =
@@ -740,9 +715,7 @@ if (verifyOtpBtn) {
                         true;
 
 
-                    console.log(
-                        "MSG91 access token: received"
-                    );
+
 
 
                     setOtpStatus(
@@ -790,10 +763,7 @@ if (verifyOtpBtn) {
                             await response.json();
 
 
-                        console.log(
-                            "TRIPZOVA phone login response:",
-                            result
-                        );
+
 
 
                         if (!response.ok) {
@@ -830,9 +800,7 @@ if (verifyOtpBtn) {
 
                         if (!result.token) {
 
-                            console.error(
-                                "TRIPZOVA backend did not return a token."
-                            );
+
 
 
                             setOtpStatus(
@@ -893,10 +861,7 @@ if (verifyOtpBtn) {
 
                     } catch (error) {
 
-                        console.error(
-                            "Phone login connection error:",
-                            error
-                        );
+
 
 
                         setOtpStatus(
@@ -917,10 +882,7 @@ if (verifyOtpBtn) {
 
                 function (error) {
 
-                    console.error(
-                        "MSG91 Verify OTP error:",
-                        error
-                    );
+
 
 
                     loginPhoneVerified =
@@ -948,10 +910,7 @@ if (verifyOtpBtn) {
 
         } catch (error) {
 
-            console.error(
-                "OTP verification error:",
-                error
-            );
+
 
 
             verifyOtpBtn.disabled =
@@ -1052,20 +1011,13 @@ if (loginForm) {
                 await response.json();
 
 
-            console.log(
-                "TRIPZOVA email login response:",
-                data
-            );
+
 
 
             if (!response.ok) {
 
-                message.innerHTML = `
-                    <div class="message-error">
-                        ${data.message ||
-                        "Invalid email or password."}
-                    </div>
-                `;
+                message.className = "message-error"; message.textContent = data.message ||
+                        "Invalid email or password.";
 
 
                 if (loginButton) {
@@ -1146,10 +1098,7 @@ if (loginForm) {
 
         } catch (error) {
 
-            console.error(
-                "Email login error:",
-                error
-            );
+
 
 
             message.innerHTML = `

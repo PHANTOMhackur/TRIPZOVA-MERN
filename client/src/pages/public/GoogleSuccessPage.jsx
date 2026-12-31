@@ -7,18 +7,16 @@ export default function GoogleSuccessPage() {
   useLegacyPage({ styles: [], scripts: [], beforeLoad: undefined });
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
-    const userParam = params.get('user');
-    if (token) localStorage.setItem('tripzovaToken', token);
-    if (userParam) {
-      try { localStorage.setItem('tripzovaUser', decodeURIComponent(userParam)); } catch { localStorage.setItem('tripzovaUser', userParam); }
-    }
-    let user = null;
-    try { user = JSON.parse(localStorage.getItem('tripzovaUser') || 'null'); } catch {}
-    const destination = user?.role === 'admin' ? '/admin/' : user?.role === 'partner' ? '/partner/' : '/';
-    const timer = setTimeout(() => window.location.replace(destination), 250);
-    return () => clearTimeout(timer);
+    const controller = new AbortController();
+    fetch('/api/auth/me', {signal: controller.signal})
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(({user}) => {
+        localStorage.setItem('tripzovaToken', 'cookie');
+        localStorage.setItem('tripzovaUser', JSON.stringify(user));
+        window.location.replace(user.role === 'admin' ? '/admin/' : user.role === 'partner' ? '/partner/' : '/');
+      })
+      .catch(() => { if (!controller.signal.aborted) window.location.replace('/login'); });
+    return () => controller.abort();
   }, []);
 
   return (

@@ -334,6 +334,7 @@
         if (!logoutButton) return;
 
         logoutButton.addEventListener("click", () => {
+            fetch('/api/auth/logout', { method:'POST', keepalive:true }).catch(() => {});
             localStorage.removeItem("tripzovaToken");
             localStorage.removeItem("tripzovaUser");
             window.location.href = "/";

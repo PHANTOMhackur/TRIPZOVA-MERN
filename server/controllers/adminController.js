@@ -101,10 +101,7 @@ const getDashboardStats = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Dashboard stats error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load dashboard statistics."
@@ -145,10 +142,7 @@ const getRecentPartnerRequests = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Recent partner requests error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load partner requests."
@@ -261,10 +255,7 @@ const getPartners = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Get partners error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load partners."
@@ -316,10 +307,7 @@ const getPartnerById = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Get partner error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load partner details."
@@ -379,10 +367,7 @@ const approvePartner = async (req, res) => {
         await partner.save();
 
 
-        console.log(
-            "Partner approved:",
-            partner.email
-        );
+
 
 
         return res.json({
@@ -417,10 +402,7 @@ const approvePartner = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Approve partner error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to approve partner."
@@ -477,10 +459,7 @@ const rejectPartner = async (req, res) => {
         await partner.save();
 
 
-        console.log(
-            "Partner rejected:",
-            partner.email
-        );
+
 
 
         return res.json({
@@ -512,10 +491,7 @@ const rejectPartner = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Reject partner error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to reject partner."
@@ -635,10 +611,7 @@ const getUsers = async (req, res) => {
 
     } catch (error) {
 
-        console.error(
-            "Get users error:",
-            error
-        );
+
 
         return res.status(500).json({
             message: "Failed to load users."
@@ -672,10 +645,7 @@ async function getUserById(req, res) {
 
     } catch (error) {
 
-        console.error(
-            "Get user by ID error:",
-            error
-        );
+
 
 
         return res.status(500).json({
@@ -696,9 +666,9 @@ async function updateUserStatus(req, res) {
 
         const { status } = req.body;
 
-        console.log("ADMIN STATUS UPDATE");
-        console.log("User ID:", req.params.id);
-        console.log("New status:", status);
+
+
+
 
 
         const allowedStatuses = [
@@ -747,16 +717,12 @@ async function updateUserStatus(req, res) {
 
 
         user.accountStatus = status;
+        user.$inc("authVersion", 1);
 
         await user.save();
 
 
-        console.log(
-            "Account status updated:",
-            user.email,
-            "=>",
-            user.accountStatus
-        );
+
 
 
         return res.status(200).json({
@@ -782,16 +748,12 @@ async function updateUserStatus(req, res) {
 
     } catch (error) {
 
-        console.error(
-            "UPDATE USER STATUS ERROR:",
-            error
-        );
+
 
 
         return res.status(500).json({
             success: false,
             message:
-                error.message ||
                 "Unable to update user account status."
         });
 
@@ -886,10 +848,7 @@ async function getBookings(req, res) {
 
     } catch (error) {
 
-        console.error(
-            "Get bookings error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:
@@ -941,10 +900,7 @@ async function getBookingById(req, res) {
 
     } catch (error) {
 
-        console.error(
-            "Get booking error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:
@@ -1060,7 +1016,7 @@ async function updateBookingStatus(
             status === "cancelled" &&
             req.body.cancellationReason
         ) {
-            booking.cancellationReason = req.body.cancellationReason;
+            booking.cancelledReason = req.body.cancellationReason;
         }
 
         await booking.save();
@@ -1084,10 +1040,7 @@ async function updateBookingStatus(
 
     } catch (error) {
 
-        console.error(
-            "Update booking status error:",
-            error
-        );
+
 
         return res.status(500).json({
             message:
@@ -1183,7 +1136,7 @@ async function getVehicles(req, res) {
 
     } catch (error) {
 
-        console.error("Get vehicles error:", error);
+
 
         return res.status(500).json({
             message: "Failed to load vehicles."
@@ -1219,7 +1172,7 @@ async function getVehicleById(req, res) {
 
     } catch (error) {
 
-        console.error("Get vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Failed to load vehicle."
@@ -1257,7 +1210,7 @@ async function approveVehicle(req, res) {
 
     } catch (error) {
 
-        console.error("Approve vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Failed to approve vehicle."
@@ -1295,7 +1248,7 @@ async function rejectVehicle(req, res) {
 
     } catch (error) {
 
-        console.error("Reject vehicle error:", error);
+
 
         return res.status(500).json({
             message: "Failed to reject vehicle."
@@ -1347,7 +1300,7 @@ async function setVehicleStatus(req, res) {
 
     } catch (error) {
 
-        console.error("Set vehicle status error:", error);
+
 
         return res.status(500).json({
             message: "Failed to update vehicle status."

@@ -1,0 +1,59 @@
+
+:root{--brand:#39b9ad;--brand-dark:#2ca297;--action:#076d65;--navy:#172033;--body:#273142;--subtle:#596273;--canvas:#f6f9f8;--stroke:#e5e7eb;--surface:#fff;--ease:190ms ease;--curve:16px;--space:1rem}
+body .tz,body .tz.dash{--ink:var(--navy);--deep:var(--navy);--paper:var(--canvas);--accent:var(--action);--muted:var(--subtle);--line:var(--stroke);--d-primary:var(--action);--d-ink:var(--navy);--d-bg:var(--canvas);--d-muted:var(--subtle);--d-border:var(--stroke);--d-radius:var(--curve);overflow-wrap:anywhere}
+.tz :is(input,textarea,select,button,fieldset,img,dialog){max-inline-size:100%;min-inline-size:0}
+.tz button{white-space:normal;overflow-wrap:anywhere}
+.tz button svg{flex-shrink:0}
+.tz :focus-visible{outline:3px solid var(--action);outline-offset:3px}
+.tz.dash .dash-collapse{display:grid;place-items:center;background:white;border:1px solid var(--stroke);border-radius:12px;color:var(--action);width:44px;height:44px;flex:none}
+@media(min-width:901px){
+.tz.dash.compact{grid-template-columns:80px minmax(0,1fr)}
+.tz.dash.compact .dash-side{padding-inline:8px}
+.compact :is(.dash-role-chip,.tz-logo-word,.dash-user-meta,.dash-group-title,.dash-link span){display:none!important}
+.tz.dash.compact :is(.dash-brand,.dash-link,.dash-user){justify-content:center;padding-inline:0}
+}
+@media(prefers-reduced-motion:no-preference){.tz.dash{transition:grid-template-columns var(--ease)}.tz :is(button,input,select){transition:background-color var(--ease),border-color var(--ease),box-shadow var(--ease)}}
+@media(max-width:600px){.tz.dash .dash-content :is(button,select,input:not([type=checkbox],[type=radio])){min-height:44px}.tz .wrap{width:calc(100% - 32px)}}
+.tz .brand.tz-logo span{display:inline;width:auto;height:auto;background:none;border-radius:0;transform:none;color:inherit;white-space:nowrap}
+.tz .brand.tz-logo .tz-logo-word-accent{color:var(--action)}
+.tz footer .brand.tz-logo span,.tz .brand.tz-logo .tz-logo-word-light{color:white}
+.tz .brand.tz-logo{display:inline-flex;align-items:center;gap:7px;flex-shrink:0}
+.tz .brand.tz-logo img{flex:none}
+@media(max-width:370px){.tz header .brand.tz-logo .tz-logo-word{font-size:15px}}
+@media(max-width:900px){body .tz.dash nav.dash-bottom{position:fixed;display:grid;inset:auto 0 0;background:white;z-index:35;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom)}}
+.tz.dash .dash-content .shift-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--action);font-weight:700}
+
+body .tz .ride-photo{width:clamp(92px,15vw,180px);aspect-ratio:3/2;object-fit:cover;border-radius:12px}
+body .tz .ride-option{padding:var(--space);border:1px solid var(--stroke);border-radius:var(--curve);margin-block:14px;background:var(--surface)}
+.tz .ride-sort,.support-brand,.checkout-step{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--action);font-weight:700}
+.tz .ride-sort select{width:auto;flex:1}
+body .tz :is(.metrics,.line,.compare-grid,.inline)>*{min-width:0;overflow-wrap:anywhere}
+body .tz :is(dialog,textarea,fieldset,.box,.dash-content,.ride-option){overflow-wrap:anywhere}
+body .tz dialog{width:min(560px,94vw);max-height:88dvh;overflow:auto;padding:clamp(16px,3vw,28px);border:1px solid var(--stroke);border-radius:var(--curve)}
+body .tz :is(td,th,.metrics h2,.line strong){font-variant-numeric:tabular-nums;white-space:normal}
+body .tz .metrics h2{font-size:clamp(1.15rem,2vw,1.65rem);line-height:1.25}
+body .tz .car-gallery img{max-width:100%;height:auto;border-radius:var(--curve)}
+@media(max-width:600px){body .tz .ride-option .offer{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px}body .tz .ride-option .offer span{flex:1 1 150px}body .tz .ride-option .offer strong{flex-basis:100%;text-align:left}body .tz .ride-option .ride-photo{width:100%}}
+@media(prefers-reduced-motion:no-preference){.tz .ride-option,.tz dialog[open],.tz .dash-content>.box{animation:tz-enter 180ms ease-out}.tz .ride-option{transition:box-shadow var(--ease)}.tz .ride-option:hover{box-shadow:0 6px 24px #17203310}}
+@keyframes tz-enter{from{opacity:.6;translate:0 4px}to{opacity:1;translate:0 0}}
+
+@media(min-width:901px){body .tz.dash nav.dash-bottom{display:none}}
+
+body .tz.dash nav.dash-nav{display:block;overflow-y:auto;min-height:0}
+
+body .tz.dash :is(.box,.rules,fieldset,form,label,details,pre){min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+body .tz.dash :is(pre,legend,summary){white-space:pre-wrap;overflow-wrap:anywhere}
+body .tz.dash fieldset{margin-inline:0}
+body .tz.dash .tools{flex-wrap:wrap}
+body .tz.dash :is(input,textarea,select){box-sizing:border-box;min-width:0;max-width:100%}
+body .tz.dash .rules{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+@media(max-width:560px){body .tz.dash .rules{grid-template-columns:minmax(0,1fr)}body .tz.dash .dash-content .box{padding:16px}}
+
+body .tz.dash .dash-content label:has(>input[type=checkbox]){display:flex;align-items:center;gap:9px;white-space:normal;min-width:0;flex:1 1 200px}
+body .tz.dash .dash-content label>input:is([type=checkbox],[type=radio]){width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:0}
+body .tz.dash .dash-content details>.tools{display:flex;flex-wrap:wrap;gap:12px}
+body .tz.dash .dash-content :is(.tools,fieldset)>label:has(>input[type=checkbox]){min-height:44px}
+
+body .tz.dash .bubble{position:fixed;right:16px;bottom:24px;z-index:36;display:grid;place-items:center;width:48px;height:48px;background:var(--action);color:white;border:0;border-radius:50%}
+@media(max-width:900px){body .tz.dash .bubble{bottom:calc(82px + env(safe-area-inset-bottom))}}
+body .tz.dash .dash-content{padding-bottom:130px}

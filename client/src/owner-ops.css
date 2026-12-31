@@ -1,0 +1,118 @@
+/* Owner-ops admin surfaces (Tranche 5A). Consumes --tz-* tokens with
+   fallbacks, matching admin.css. Layout targets 390 / 820 / 1440 widths. */
+.owner-ops{color:var(--tz-ink,#102e31);overflow-wrap:anywhere}
+.owner-ops h1{font-size:var(--tz-text-h1,clamp(32px,3.1vw,44px));line-height:var(--tz-leading-tight,1.13);margin-block:8px 12px}
+.owner-ops h2{font-size:var(--tz-text-h2,clamp(23px,2.1vw,32px));margin-block:20px 10px}
+.owner-ops .box h2{margin-top:0}
+.oo-note{background:var(--tz-pale,#e0f6ef);border:1px solid var(--tz-line,#dce8e6);
+  border-radius:var(--tz-radius-card,16px);padding:14px 16px;line-height:var(--tz-leading-body,1.55)}
+.oo-notice{min-height:1.4em;font-weight:var(--tz-weight-strong,750);color:var(--tz-accent,#00796e)}
+.oo-notice:empty{margin:0;min-height:0}
+.oo-hint{color:var(--tz-muted,#52696b);font-size:var(--tz-text-sm,13px);line-height:var(--tz-leading-body,1.55)}
+.oo-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--tz-gap,20px);align-items:start}
+.oo-form label{display:grid;gap:6px;margin:0;font-weight:var(--tz-weight-strong,750)}
+.oo-form :is(input,select){min-height:44px;width:100%;box-sizing:border-box;
+  font-size:var(--tz-text-input,16px);border:1px solid var(--tz-line,#dce8e6);
+  border-radius:var(--tz-radius-control,11px);padding:10px 12px;background:var(--tz-surface,#fff);color:var(--tz-ink,#102e31)}
+.oo-form .oo-hint,.oo-form .warning,.oo-form button{grid-column:1/-1}
+.oo-form button{justify-self:start}
+.owner-ops button{min-height:44px;border-radius:var(--tz-radius-button,15px);padding:10px 18px;cursor:pointer}
+.owner-ops button:disabled{cursor:not-allowed;opacity:.55}
+.owner-ops :focus-visible{outline:3px solid var(--tz-focus,#00796e);outline-offset:2px}
+.oo-check{display:flex!important;grid-template-columns:none;align-items:center;gap:10px;grid-column:1/-1;min-height:44px}
+.oo-check input{width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--tz-accent,#00796e)}
+.oo-filter label{display:grid;gap:6px;font-weight:var(--tz-weight-strong,750)}
+.oo-filter :is(input,select){min-height:44px;box-sizing:border-box;font-size:var(--tz-text-input,16px);
+  border:1px solid var(--tz-line,#dce8e6);border-radius:var(--tz-radius-control,11px);
+  padding:10px 12px;background:var(--tz-surface,#fff);color:var(--tz-ink,#102e31)}
+.oo-rows{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.oo-rows .box{margin:0;height:100%;box-sizing:border-box}
+.oo-status{display:inline-flex;align-items:center;min-height:28px;padding:3px 12px;flex:none;
+  border-radius:var(--tz-radius-pill,999px);background:var(--tz-pale,#e0f6ef);
+  color:var(--tz-deep,#0b3636);font-weight:var(--tz-weight-strong,750);font-size:var(--tz-text-sm,13px)}
+.oo-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin-block:14px}
+.oo-facts div{min-width:0}
+.oo-facts dt{color:var(--tz-muted,#52696b);font-size:var(--tz-text-xs,12px);
+  text-transform:uppercase;letter-spacing:.06em;font-weight:var(--tz-weight-strong,750)}
+.oo-facts dd{margin:2px 0 0;overflow-wrap:anywhere}
+.oo-decision{border-top:1px solid var(--tz-line,#dce8e6);margin-top:12px}
+.oo-decision summary{cursor:pointer;padding:11px 0;font-weight:var(--tz-weight-strong,750);min-height:44px;box-sizing:border-box}
+.oo-decision form{display:grid;gap:12px;padding-bottom:8px}
+.oo-decision label{display:grid;gap:6px;margin:0;font-weight:var(--tz-weight-strong,750)}
+.oo-decision :is(input,select){min-height:44px;width:100%;box-sizing:border-box;
+  font-size:var(--tz-text-input,16px);border:1px solid var(--tz-line,#dce8e6);
+  border-radius:var(--tz-radius-control,11px);padding:10px 12px;background:var(--tz-surface,#fff);color:var(--tz-ink,#102e31)}
+.oo-decision button{justify-self:start}
+.oo-pager{margin-top:18px}
+@media(max-width:820px){
+  .oo-rows{grid-template-columns:1fr}
+  .oo-form{grid-template-columns:1fr 1fr;gap:16px}
+}
+@media(max-width:480px){
+  .oo-form{grid-template-columns:1fr}
+  .oo-facts{grid-template-columns:1fr}
+  .oo-form button,.oo-decision button{width:100%}
+  .oo-filter{flex-direction:column;align-items:stretch}
+  .oo-filter label,.oo-filter button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.owner-ops *{transition:none!important}}
+/* Tranche 6: compact history, row actions (refund detail, launch refresh). */
+.oo-history{border-top:1px solid var(--tz-line,#dce8e6);margin-top:12px}
+.oo-history summary{cursor:pointer;padding:11px 0;font-weight:var(--tz-weight-strong,750);
+  min-height:44px;box-sizing:border-box}
+.oo-history ol{margin:0 0 8px;padding-left:20px;display:grid;gap:6px;
+  color:var(--tz-muted,#52696b);font-size:var(--tz-text-sm,13px);
+  line-height:var(--tz-leading-body,1.55)}
+.oo-history strong{color:var(--tz-ink,#102e31)}
+.oo-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.oo-actions button{min-height:44px}
+@media(max-width:480px){
+  .oo-actions button{width:100%}
+}
+
+/* ==== Tranche 14C ops/admin UI audit fixes (390 / 820 / 1440) ==== */
+/* The release-freeze checkbox was full-width: .oo-check input (0,1,1) lost
+   to customer.css .tz input:not([type=radio]) width:100% (0,2,1). */
+.owner-ops .oo-check>input[type="checkbox"]{width:22px;height:22px;
+  min-height:22px;padding:0;margin:0;flex:none;
+  accent-color:var(--tz-accent,#00796e)}
+/* Filter rows: label grows, button aligns to the input, and the validation
+   alert takes a full row instead of a squeezed flex column. */
+.oo-filter{align-items:end}
+.owner-ops .oo-filter>label{flex:1 1 260px;min-width:0}
+.owner-ops .oo-filter>label :is(input,select){width:100%;min-width:0}
+.oo-filter>.warning{flex:1 1 100%}
+.owner-ops :is(input,textarea)::placeholder{color:var(--tz-muted,#52696b);opacity:1}
+.owner-ops .line>:is(strong,h2,h3){min-width:0}
+@media(min-width:1025px){
+  /* Denser record grid on desktop instead of two very wide cards. */
+  .oo-rows{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+}
+@media(max-width:680px){
+  /* Two columns squeezed datetime-local inputs until their value clipped. */
+  .oo-form{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  /* Facts stay two-up (IDs/dates wrap) instead of one very long column. */
+  .oo-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+  .oo-facts dd{font-size:14px}
+  .oo-pager button{flex:1}
+}
+
+/* ==== Tranche 16: owner-ops admin inside the dashboard shell ==== */
+.tz.dash .owner-ops{color:#172033}
+.tz.dash .owner-ops h1{font-size:clamp(24px,2.6vw,34px)}
+.tz.dash .oo-note{background:#DDF3EE;border-color:#BFE3DA;color:#172033}
+.tz.dash .oo-notice{color:#065A53}
+.tz.dash .oo-hint{color:#596273}
+.tz.dash .oo-status{background:#DDF3EE;color:#065A53}
+.tz.dash .oo-rows{align-items:stretch}
+.tz.dash .oo-rows .box{height:100%;transition:transform .16s ease,box-shadow .16s ease}
+.tz.dash .oo-rows .box:hover{transform:translateY(-2px)}
+.tz.dash .oo-facts dt{color:#596273}
+.tz.dash .oo-facts dd{overflow-wrap:anywhere;min-width:0}
+.tz.dash .oo-form :is(input,select),.tz.dash .oo-filter :is(input,select),
+.tz.dash .oo-decision :is(input,select){border-color:#E5E7EB;border-radius:11px;min-width:0}
+.tz.dash .oo-check input{accent-color:#076D65}
+@media(prefers-reduced-motion:reduce){.tz.dash .owner-ops *{transition:none!important}}

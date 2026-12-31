@@ -1,69 +1,38 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import api from '../services/api.js';
-import { clearStoredAuth, getStoredToken, getStoredUser } from '../utils/auth.js';
-
-const AuthContext = createContext(null);
-
-export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => getStoredToken());
-  const [user, setUser] = useState(() => getStoredUser());
-  const [checkingSession, setCheckingSession] = useState(() => Boolean(getStoredToken()));
-
-  const refreshAuth = () => {
-    setToken(getStoredToken());
-    setUser(getStoredUser());
-  };
-
-  const logout = () => {
-    clearStoredAuth();
-    setToken(null);
-    setUser(null);
-    setCheckingSession(false);
-  };
-
-  useEffect(() => {
-    if (!token) {
-      setCheckingSession(false);
-      return;
+import {createContext,useContext,useEffect,useState} from 'react'
+import {get,submit,clearJourney} from '../customer/api'
+import {clearActorState} from '../utils/auth'
+const AuthContext=createContext(null)
+export function AuthProvider({children}){
+  const [user,setUser]=useState(null),[checkingSession,checking]=useState(true)
+  function accept(user){
+    localStorage.setItem('tripzovaToken','cookie')
+    if(sessionStorage.getItem('tz.actor')&&sessionStorage.getItem('tz.actor')!==user.id)clearJourney()
+    sessionStorage.setItem('tz.actor',user.id)
+    localStorage.removeItem('tripzovaUser')
+    localStorage.setItem('tz.current',user.id)
+    setUser(user)
+  }
+  // B6: logout, 401 (session-ended) and storage sync share one clearing path.
+  function end(){clearActorState();setUser(null)}
+  async function logout(){try{await submit('/auth/logout')}finally{end()}}
+  async function refreshAuth(){
+    try{const data=await get('/me');accept(data.user);return data.user}
+    catch(e){if(e.response?.status===401)end()}
+    finally{checking(false)}
+  }
+  useEffect(()=>{
+    window.addEventListener('session-ended',end)
+    function sync(e){
+      if(e.key!=='tz.current'||e.newValue===sessionStorage.getItem('tz.actor'))return
+      if(!e.newValue){end();return}
+      // Another tab signed in as a different actor: drop this tab's journey
+      // state but preserve the new actor's marker/current, then reload.
+      clearJourney();setUser(null);location.replace('/')
     }
-
-    let active = true;
-    setCheckingSession(true);
-
-    api.get('/auth/me')
-      .then((response) => {
-        if (!active) return;
-        const serverUser = response.data?.user || null;
-        if (serverUser) {
-          localStorage.setItem('tripzovaUser', JSON.stringify(serverUser));
-          setUser(serverUser);
-        }
-      })
-      .catch((error) => {
-        if (!active) return;
-        if (error.response?.status === 401 || error.response?.status === 403) {
-          clearStoredAuth();
-          setToken(null);
-          setUser(null);
-        }
-      })
-      .finally(() => {
-        if (active) setCheckingSession(false);
-      });
-
-    return () => { active = false; };
-  }, [token]);
-
-  const value = useMemo(
-    () => ({ token, user, checkingSession, refreshAuth, logout }),
-    [token, user, checkingSession],
-  );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    window.addEventListener('storage',sync)
+    refreshAuth()
+    return ()=>{window.removeEventListener('storage',sync);window.removeEventListener('session-ended',end)}
+  },[])
+  return <AuthContext.Provider value={{token:user?'cookie':null,user,checkingSession,refreshAuth,logout,accept}}>{children}</AuthContext.Provider>
 }
-
-export function useAuth() {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error('useAuth must be used inside AuthProvider');
-  return value;
-}
+export const useAuth=()=>useContext(AuthContext)

@@ -24,6 +24,8 @@ export default function ResetPasswordPage() {
               Create a new password for your TRIPZOVA account.
             </p>
             <form id={"resetPasswordForm"}>
+              <label htmlFor="resetCode">Reset code from email</label>
+              <input id="resetCode" required autoComplete="one-time-code" maxLength={64} />
               <div className={"input-group"}>
                 <label htmlFor={"password"}>
                   New password

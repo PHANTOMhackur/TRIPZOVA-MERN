@@ -368,7 +368,8 @@
             function (event) {
                 event.preventDefault();
 
-                localStorage.removeItem(
+                fetch('/api/auth/logout', { method:'POST', keepalive:true }).catch(() => {});
+            localStorage.removeItem(
                     "tripzovaToken"
                 );
 

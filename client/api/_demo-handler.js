@@ -1,0 +1,1498 @@
+// TRIPZOVA preview DEMO API (Tranche 13, extended Tranche 14; routed via
+// client/api/v2.js + vercel.json rewrite since Tranche 15 — see v2.js).
+// Self-contained Vercel serverless function so the preview deployment is
+// functional without a staging host or any production data. Synthetic demo
+// data only, demo payments only, state in an HttpOnly cookie (resets are
+// acceptable). Hard-disabled in production deployments: if this code is
+// ever deployed to production it refuses every request, so the live site
+// can never serve demo accounts or demo bookings.
+//
+// Tranche 16: arbitrary India pickup/drop locations. Catalog/offers/quote/
+// hold/booking accept any Indian city/area as a place key, a free-text
+// label, or {label,lat,lng,state} (flat fromLabel/fromLat/fromLng/... and
+// pickup*/drop* aliases too). Fares are synthetic demo estimates:
+// haversine x 1.25 road factor when both ends have coordinates (bundled
+// dataset or caller-supplied), otherwise a deterministic hash-based
+// fallback distance for free text. GET /locations/suggest?q= searches the
+// bundled India dataset below (prefix before substring). Production
+// plug-in point: replace suggestPlaces()/resolveLocation() lookup with a
+// geocoder (Nominatim self-hosted, or Google Places Autocomplete +
+// Place Details for lat/lng) and price() distance with a routing API
+// (OSRM/Google Directions); keep the response shapes and demo labelling.
+// Tranche 14: demo admin/partner/driver roles. Accounts (password
+// TripzovaDemo@2026): demo-customer@, demo-partner@ (approved partner),
+// demo-driver@ and demo-admin@ example.invalid. The demo admin is
+// auto-elevated for staff scopes on login (preview only; there is no real
+// authenticator to enrol), and the staff verification form accepts the
+// demo code 123456. Seed rows for the admin/partner/driver surfaces are
+// generated in code on each request; only mutations are stored in the
+// state cookie as a small overlay, so the cookie stays well under browser
+// size limits.
+import {createHash, randomUUID} from 'node:crypto';
+import {brotliCompressSync, brotliDecompressSync} from 'node:zlib';
+
+const PLACES = {
+  'surat-depot': 'Demo Depot (Surat)', 'surat-station': 'Surat Railway Station',
+  'surat-airport': 'Surat Airport', adajan: 'Adajan', vesu: 'Vesu', athwa: 'Athwa',
+  surat: 'Surat', mumbai: 'Mumbai', ahmedabad: 'Ahmedabad', vadodara: 'Vadodara', saputara: 'Saputara',
+};
+const LEGS = {
+  'surat-depot|surat-station': [6000, 1200], 'surat-depot|surat-airport': [14000, 2100],
+  'surat-depot|adajan': [7000, 1500], 'surat-depot|vesu': [9000, 1800],
+  'surat-depot|athwa': [5000, 1100], 'surat-station|surat-airport': [16000, 2400],
+  'surat-station|adajan': [8000, 1700], 'surat-station|vesu': [11000, 2000],
+  'surat-station|athwa': [4500, 1000], 'surat-airport|adajan': [18000, 2700],
+  'surat-airport|vesu': [13000, 2100], 'surat-airport|athwa': [15000, 2300],
+  'adajan|vesu': [12000, 2200], 'adajan|athwa': [6000, 1300], 'vesu|athwa': [7000, 1400],
+};
+
+// Bundled India places for the demo: [key, name, state, lat, lng, type,
+// aliases?]. Coordinates are approximate city/airport/station centres —
+// good enough for demo fare estimates, never for navigation. Original
+// Surat keys stay first so existing journeys/defaults keep working.
+const INDIA_PLACES = [
+  ['surat-depot','Demo Depot (Surat)','Gujarat',21.1702,72.8311,'depot'],
+  ['surat-station','Surat Railway Station','Gujarat',21.2049,72.8400,'station'],
+  ['surat-airport','Surat Airport','Gujarat',21.1141,72.7418,'airport'],
+  ['adajan','Adajan, Surat','Gujarat',21.1959,72.7933,'area'],
+  ['vesu','Vesu, Surat','Gujarat',21.1417,72.7733,'area'],
+  ['athwa','Athwa, Surat','Gujarat',21.1817,72.8050,'area'],
+  ['surat','Surat','Gujarat',21.1702,72.8311,'city'],
+  ['mumbai','Mumbai','Maharashtra',19.0760,72.8777,'city'],
+  ['mumbai-airport','Mumbai Airport (BOM)','Maharashtra',19.0896,72.8656,'airport','bom,csmia'],
+  ['mumbai-central','Mumbai Central Station','Maharashtra',18.9696,72.8194,'station'],
+  ['bandra','Bandra, Mumbai','Maharashtra',19.0596,72.8295,'area'],
+  ['andheri','Andheri, Mumbai','Maharashtra',19.1136,72.8697,'area'],
+  ['thane','Thane','Maharashtra',19.2183,72.9781,'city'],
+  ['navi-mumbai','Navi Mumbai','Maharashtra',19.0330,73.0297,'city'],
+  ['pune','Pune','Maharashtra',18.5204,73.8567,'city'],
+  ['pune-airport','Pune Airport (PNQ)','Maharashtra',18.5822,73.9197,'airport','pnq'],
+  ['nashik','Nashik','Maharashtra',19.9975,73.7898,'city'],
+  ['nagpur','Nagpur','Maharashtra',21.1458,79.0882,'city'],
+  ['aurangabad','Chhatrapati Sambhajinagar (Aurangabad)','Maharashtra',19.8762,75.3433,'city','aurangabad'],
+  ['lonavala','Lonavala','Maharashtra',18.7547,73.4062,'town'],
+  ['mahabaleshwar','Mahabaleshwar','Maharashtra',17.9235,73.6586,'town'],
+  ['ahmedabad','Ahmedabad','Gujarat',23.0225,72.5714,'city'],
+  ['ahmedabad-airport','Ahmedabad Airport (AMD)','Gujarat',23.0733,72.6347,'airport','amd'],
+  ['vadodara','Vadodara','Gujarat',22.3072,73.1812,'city','baroda'],
+  ['rajkot','Rajkot','Gujarat',22.3039,70.8022,'city'],
+  ['gandhinagar','Gandhinagar','Gujarat',23.2156,72.6369,'city'],
+  ['bhavnagar','Bhavnagar','Gujarat',21.7645,72.1519,'city'],
+  ['jamnagar','Jamnagar','Gujarat',22.4707,70.0577,'city'],
+  ['saputara','Saputara','Gujarat',20.5786,73.7469,'town'],
+  ['dwarka','Dwarka','Gujarat',22.2442,68.9685,'town'],
+  ['somnath','Somnath','Gujarat',20.8880,70.4013,'town'],
+  ['statue-of-unity','Statue of Unity, Kevadia','Gujarat',21.8380,73.7191,'landmark','kevadia,ektanagar'],
+  ['delhi','Delhi','Delhi',28.6139,77.2090,'city','new delhi'],
+  ['delhi-airport','Delhi Airport (DEL)','Delhi',28.5562,77.1000,'airport','del,igi'],
+  ['new-delhi-station','New Delhi Railway Station','Delhi',28.6431,77.2197,'station','ndls'],
+  ['gurugram','Gurugram','Haryana',28.4595,77.0266,'city','gurgaon'],
+  ['noida','Noida','Uttar Pradesh',28.5355,77.3910,'city'],
+  ['ghaziabad','Ghaziabad','Uttar Pradesh',28.6692,77.4538,'city'],
+  ['faridabad','Faridabad','Haryana',28.4089,77.3178,'city'],
+  ['jaipur','Jaipur','Rajasthan',26.9124,75.7873,'city'],
+  ['jaipur-airport','Jaipur Airport (JAI)','Rajasthan',26.8242,75.8122,'airport','jai'],
+  ['udaipur','Udaipur','Rajasthan',24.5854,73.7125,'city'],
+  ['jodhpur','Jodhpur','Rajasthan',26.2389,73.0243,'city'],
+  ['jaisalmer','Jaisalmer','Rajasthan',26.9154,70.9083,'town'],
+  ['ajmer','Ajmer','Rajasthan',26.4499,74.6399,'city'],
+  ['lucknow','Lucknow','Uttar Pradesh',26.8467,80.9462,'city'],
+  ['kanpur','Kanpur','Uttar Pradesh',26.4499,80.3319,'city'],
+  ['agra','Agra','Uttar Pradesh',27.1767,78.0081,'city'],
+  ['varanasi','Varanasi','Uttar Pradesh',25.3176,82.9739,'city','banaras,kashi'],
+  ['prayagraj','Prayagraj','Uttar Pradesh',25.4358,81.8463,'city','allahabad'],
+  ['meerut','Meerut','Uttar Pradesh',28.9845,77.7064,'city'],
+  ['ayodhya','Ayodhya','Uttar Pradesh',26.7922,82.1998,'town'],
+  ['mathura','Mathura','Uttar Pradesh',27.4924,77.6737,'city'],
+  ['indore','Indore','Madhya Pradesh',22.7196,75.8577,'city'],
+  ['indore-airport','Indore Airport (IDR)','Madhya Pradesh',22.7218,75.8011,'airport','idr'],
+  ['bhopal','Bhopal','Madhya Pradesh',23.2599,77.4126,'city'],
+  ['ujjain','Ujjain','Madhya Pradesh',23.1765,75.7885,'city'],
+  ['jabalpur','Jabalpur','Madhya Pradesh',23.1815,79.9864,'city'],
+  ['gwalior','Gwalior','Madhya Pradesh',26.2183,78.1828,'city'],
+  ['kolkata','Kolkata','West Bengal',22.5726,88.3639,'city','calcutta'],
+  ['kolkata-airport','Kolkata Airport (CCU)','West Bengal',22.6547,88.4467,'airport','ccu'],
+  ['howrah-station','Howrah Station','West Bengal',22.5839,88.3426,'station'],
+  ['darjeeling','Darjeeling','West Bengal',27.0360,88.2627,'town'],
+  ['siliguri','Siliguri','West Bengal',26.7271,88.3953,'city'],
+  ['patna','Patna','Bihar',25.5941,85.1376,'city'],
+  ['gaya','Gaya','Bihar',24.7914,85.0002,'city'],
+  ['ranchi','Ranchi','Jharkhand',23.3441,85.3096,'city'],
+  ['jamshedpur','Jamshedpur','Jharkhand',22.8046,86.2029,'city'],
+  ['bhubaneswar','Bhubaneswar','Odisha',20.2961,85.8245,'city'],
+  ['puri','Puri','Odisha',19.8135,85.8312,'town'],
+  ['cuttack','Cuttack','Odisha',20.4625,85.8830,'city'],
+  ['guwahati','Guwahati','Assam',26.1445,91.7362,'city'],
+  ['shillong','Shillong','Meghalaya',25.5788,91.8933,'town'],
+  ['imphal','Imphal','Manipur',24.8170,93.9368,'city'],
+  ['agartala','Agartala','Tripura',23.8315,91.2868,'city'],
+  ['aizawl','Aizawl','Mizoram',23.7271,92.7176,'city'],
+  ['kohima','Kohima','Nagaland',25.6751,94.1086,'town'],
+  ['itanagar','Itanagar','Arunachal Pradesh',27.0844,93.6053,'town'],
+  ['gangtok','Gangtok','Sikkim',27.3389,88.6065,'town'],
+  ['chandigarh','Chandigarh','Chandigarh',30.7333,76.7794,'city'],
+  ['ludhiana','Ludhiana','Punjab',30.9010,75.8573,'city'],
+  ['amritsar','Amritsar','Punjab',31.6340,74.8723,'city'],
+  ['jalandhar','Jalandhar','Punjab',31.3260,75.5762,'city'],
+  ['shimla','Shimla','Himachal Pradesh',31.1048,77.1734,'town'],
+  ['manali','Manali','Himachal Pradesh',32.2396,77.1887,'town'],
+  ['dharamshala','Dharamshala','Himachal Pradesh',32.2190,76.3234,'town'],
+  ['dehradun','Dehradun','Uttarakhand',30.3165,78.0322,'city'],
+  ['haridwar','Haridwar','Uttarakhand',29.9457,78.1642,'town'],
+  ['rishikesh','Rishikesh','Uttarakhand',30.0869,78.2676,'town'],
+  ['nainital','Nainital','Uttarakhand',29.3919,79.4542,'town'],
+  ['srinagar','Srinagar','Jammu and Kashmir',34.0837,74.7973,'city'],
+  ['jammu','Jammu','Jammu and Kashmir',32.7266,74.8570,'city'],
+  ['leh','Leh','Ladakh',34.1526,77.5771,'town'],
+  ['raipur','Raipur','Chhattisgarh',21.2514,81.6296,'city'],
+  ['bengaluru','Bengaluru','Karnataka',12.9716,77.5946,'city','bangalore'],
+  ['bengaluru-airport','Bengaluru Airport (BLR)','Karnataka',13.1986,77.7066,'airport','blr'],
+  ['mysuru','Mysuru','Karnataka',12.2958,76.6394,'city','mysore'],
+  ['mangaluru','Mangaluru','Karnataka',12.9141,74.8560,'city','mangalore'],
+  ['hubballi','Hubballi','Karnataka',15.3647,75.1240,'city','hubli'],
+  ['coorg','Coorg (Madikeri)','Karnataka',12.4244,75.7382,'town','madikeri'],
+  ['chennai','Chennai','Tamil Nadu',13.0827,80.2707,'city','madras'],
+  ['chennai-airport','Chennai Airport (MAA)','Tamil Nadu',13.0600,80.1700,'airport','maa'],
+  ['coimbatore','Coimbatore','Tamil Nadu',11.0168,76.9558,'city'],
+  ['madurai','Madurai','Tamil Nadu',9.9252,78.1198,'city'],
+  ['tiruchirappalli','Tiruchirappalli','Tamil Nadu',10.7905,78.7047,'city','trichy'],
+  ['salem','Salem','Tamil Nadu',11.6643,78.1460,'city'],
+  ['ooty','Ooty','Tamil Nadu',11.4102,76.6950,'town','udhagamandalam'],
+  ['pondicherry','Puducherry','Puducherry',11.9416,79.8083,'city','pondicherry'],
+  ['kochi','Kochi','Kerala',9.9312,76.2673,'city','cochin'],
+  ['kochi-airport','Kochi Airport (COK)','Kerala',10.1520,76.4019,'airport','cok,cochin airport'],
+  ['thiruvananthapuram','Thiruvananthapuram','Kerala',8.5241,76.9366,'city','trivandrum'],
+  ['kozhikode','Kozhikode','Kerala',11.2588,75.7804,'city','calicut'],
+  ['thrissur','Thrissur','Kerala',10.5276,76.2144,'city'],
+  ['munnar','Munnar','Kerala',10.0889,77.0595,'town'],
+  ['alleppey','Alappuzha (Alleppey)','Kerala',9.4981,76.3388,'town','alleppey'],
+  ['hyderabad','Hyderabad','Telangana',17.3850,78.4867,'city'],
+  ['hyderabad-airport','Hyderabad Airport (HYD)','Telangana',17.2403,78.4294,'airport','hyd'],
+  ['secunderabad-station','Secunderabad Station','Telangana',17.4337,78.5016,'station'],
+  ['warangal','Warangal','Telangana',17.9689,79.5941,'city'],
+  ['vijayawada','Vijayawada','Andhra Pradesh',16.5062,80.6480,'city'],
+  ['visakhapatnam','Visakhapatnam','Andhra Pradesh',17.6868,83.2185,'city','vizag'],
+  ['tirupati','Tirupati','Andhra Pradesh',13.6288,79.4192,'city'],
+  ['goa','Goa (Panaji)','Goa',15.4909,73.8278,'city','panaji,panjim'],
+  ['goa-airport','Goa Airport (GOI)','Goa',15.3808,73.8314,'airport','goi,dabolim'],
+  ['port-blair','Port Blair','Andaman and Nicobar',11.6234,92.7265,'town'],
+].map(([key,name,state,lat,lng,type,aliases]) => ({key,name,label:name,state,lat,lng,type,
+  aliases: aliases ? aliases.split(',') : [], coordinates:{lat,lng}}));
+const placeByKey = new Map(INDIA_PLACES.map(p => [p.key, p]));
+const normText = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const slugify = x => normText(x).replaceAll(' ','-').slice(0,80) || 'location';
+const placeByText = new Map();
+for (const p of INDIA_PLACES) {
+  for (const t of [p.key, p.name, p.name.split(',')[0], ...p.aliases]) {
+    const n = normText(t); if (n && !placeByText.has(n)) placeByText.set(n, p);
+  }
+}
+// India bounding box (generous, incl. islands) for caller coordinates.
+const inIndia = (lat,lng) => Number.isFinite(lat) && Number.isFinite(lng) &&
+  lat >= 6 && lat <= 38 && lng >= 68 && lng <= 98;
+// Resolve one journey end from any accepted shape: place key, free-text
+// label, {key|label|name,lat,lng,state,city}, or flat side fields
+// (fromLabel/fromLat/... plus pickup*/drop* aliases) on the journey.
+// Unknown free text is kept verbatim (source 'free_text', no coords) so
+// any Indian town/area/address still books in the demo.
+function resolveLocation(journey, side) {
+  const j = journey || {};
+  const alias = side === 'from' ? 'pickup' : 'drop';
+  let raw = j[side] ?? j[side + 'Location'] ?? j[alias] ?? j[alias + 'Location'];
+  const flat = {};
+  for (const [field, names] of Object.entries({
+    label: [side+'Label', alias+'Label', side+'Name', alias+'Name'],
+    lat: [side+'Lat', alias+'Lat'], lng: [side+'Lng', alias+'Lng', side+'Lon', alias+'Lon'],
+    state: [side+'State', alias+'State'], city: [side+'City', alias+'City']})) {
+    for (const n of names) if (j[n] !== undefined && j[n] !== '') { flat[field] = j[n]; break; }
+  }
+  if (raw && typeof raw === 'object') raw = {...raw, ...Object.fromEntries(
+    Object.entries(flat).filter(([,v]) => v !== undefined))};
+  else if (Object.keys(flat).length) raw = {label: typeof raw === 'string' ? raw : undefined, ...flat};
+  if (raw && typeof raw === 'object') {
+    const lat = Number(raw.lat ?? raw.latitude ?? raw.coordinates?.lat);
+    const lng = Number(raw.lng ?? raw.lon ?? raw.longitude ?? raw.coordinates?.lng ?? raw.coordinates?.lon);
+    const known = placeByKey.get(String(raw.key || '')) ||
+      placeByText.get(normText(raw.label || raw.name || raw.key || ''));
+    const label = String(raw.label || raw.name || known?.name || raw.key || '').trim().slice(0,200);
+    if (inIndia(lat, lng)) return {key: slugify(raw.key || label), label, name: label,
+      state: String(raw.state || known?.state || '').slice(0,60) || null,
+      city: String(raw.city || '').slice(0,80) || null,
+      lat, lng, coordinates:{lat,lng}, type: raw.type || known?.type || 'place',
+      source: known && Math.abs(known.lat-lat) < 0.001 ? 'catalog' : 'coordinates'};
+    if (known) return {...known, label: label || known.name, name: label || known.name, source:'catalog'};
+    return {key: slugify(label), label, name: label, state: raw.state || null,
+      city: raw.city || null, lat: null, lng: null, coordinates: null,
+      type: raw.type || 'place', source: 'free_text'};
+  }
+  const text = String(raw ?? '').trim().slice(0,200);
+  const known = placeByKey.get(text) || placeByText.get(normText(text));
+  if (known) return {...known, source:'catalog'};
+  return {key: slugify(text), label: text, name: text, state: null, city: null,
+    lat: null, lng: null, coordinates: null, type: 'place', source: 'free_text'};
+}
+// Normalise a journey in place: from/to become stable slugs (back-compat
+// with key-based UI), full locations ride alongside for labels/fares.
+function normalizeJourney(journey) {
+  const j = {...(journey || {})};
+  const from = resolveLocation(j, 'from'), to = resolveLocation(j, 'to');
+  j.from = from.key; j.to = to.key;
+  j.fromLocation = from; j.toLocation = to;
+  j.fromLabel = from.label; j.toLabel = to.label;
+  j.pickupLabel = from.label; j.dropLabel = to.label;
+  if (from.lat != null) { j.fromLat = from.lat; j.fromLng = from.lng; }
+  if (to.lat != null) { j.toLat = to.lat; j.toLng = to.lng; }
+  if (from.state) j.fromState = from.state;
+  if (to.state) j.toState = to.state;
+  const stops = Array.isArray(j.stops) ? j.stops
+    : typeof j.stops === 'string' && j.stops ? j.stops.split(',') : [];
+  j.stopLocations = stops.slice(0,8).map(s => resolveLocation({from: s}, 'from'));
+  if (stops.length) j.stops = j.stopLocations.map(s => s.key);
+  return j;
+}
+function haversineMeters(a, b) {
+  const rad = d => d * Math.PI / 180, R = 6371000;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+// Demo leg distance: seeded Surat legs keep their exact old values;
+// coordinate pairs use haversine x 1.25 road factor (capped 3,500 km);
+// free-text pairs get a deterministic 8-60 km hash distance so the same
+// journey always quotes the same demo fare.
+function legBetween(a, b) {
+  const hit = LEGS[a.key + '|' + b.key] || LEGS[b.key + '|' + a.key];
+  if (hit) return {meters: hit[0], seconds: hit[1], basis: 'seeded_route'};
+  if (a.lat != null && b.lat != null) {
+    const meters = Math.min(3500000, Math.max(1000, Math.round(haversineMeters(a, b) * 1.25)));
+    const kmh = meters < 30000 ? 28 : meters < 150000 ? 40 : 50;
+    return {meters, seconds: Math.round(meters / 1000 / kmh * 3600), basis: 'haversine_estimate'};
+  }
+  const seed = [normText(a.label), normText(b.label)].sort().join('|');
+  const hash = parseInt(createHash('sha256').update(seed).digest('hex').slice(0,8), 16);
+  const meters = 8000 + (hash % 52001);
+  return {meters, seconds: Math.round(meters / 1000 / 30 * 3600), basis: 'free_text_estimate'};
+}
+function suggestPlaces(q, limit = 10) {
+  const n = normText(q), cap = Math.min(25, Math.max(1, Number(limit) || 10));
+  const pub = p => ({key:p.key, label:p.name, name:p.name, state:p.state,
+    lat:p.lat, lng:p.lng, coordinates:p.coordinates, type:p.type});
+  if (!n) return INDIA_PLACES.filter(p => p.type === 'city').slice(0, cap).map(pub);
+  const scored = [];
+  for (const p of INDIA_PLACES) {
+    const texts = [p.name, p.name.split(',')[0], p.key, p.state, ...p.aliases].map(normText);
+    let score = -1;
+    for (const t of texts) {
+      if (t === n) score = Math.max(score, 4);
+      else if (t.startsWith(n)) score = Math.max(score, 3);
+      else if (t.split(' ').some(w => w.startsWith(n))) score = Math.max(score, 2);
+      else if (t.includes(n)) score = Math.max(score, 1);
+    }
+    if (score >= 0) scored.push({p, score});
+  }
+  return scored.sort((x,y) => y.score - x.score || x.p.name.localeCompare(y.p.name))
+    .slice(0, cap).map(({p}) => pub(p));
+}
+
+const VEHICLES = [
+  {_id: '65f000000000000000001221', vehicleName: 'Demo Sedan', categoryKey: 'sedan', modelKey: 'demo-sedan',
+   seatCapacity: 4, luggageCapacity: 2, features: ['AC', 'Demo vehicle'], perKmPaise: 1800, rentalBasePaise: 150000},
+  {_id: '65f000000000000000001222', vehicleName: 'Demo SUV', categoryKey: 'suv', modelKey: 'demo-suv',
+   seatCapacity: 6, luggageCapacity: 3, features: ['AC', 'Demo vehicle'], perKmPaise: 2400, rentalBasePaise: 220000},
+];
+const PARTNER_ID = '65f000000000000000001202';
+const DRIVER_ID = '65f000000000000000001203';
+const ADMIN_ID = '65f000000000000000001204';
+const CUSTOMER_ID = '65f000000000000000001201';
+const BRANCH_ID = '65f000000000000000001210';
+const BOOKING_ID = '65f000000000000000001283';
+const STAFF_SCOPES = ['access', 'operations', 'content', 'finance', 'support', 'safety', 'settings'];
+const ACCOUNTS = {
+  'demo-customer@example.invalid': {id: CUSTOMER_ID, role: 'customer', firstName: 'Demo', lastName: 'Customer', phone: '919000001201'},
+  'demo-partner@example.invalid': {id: PARTNER_ID, role: 'partner', partnerStatus: 'approved', firstName: 'Demo', lastName: 'Partner', phone: '919000001202'},
+  'demo-driver@example.invalid': {id: DRIVER_ID, role: 'driver', firstName: 'Demo', lastName: 'Driver', phone: '919000001203'},
+  'demo-admin@example.invalid': {id: ADMIN_ID, role: 'admin', firstName: 'Demo', lastName: 'Admin', phone: '919000001204'},
+};
+const DEMO_PASSWORD = 'TripzovaDemo@2026';
+const DEMO_MFA_CODE = '123456';
+const oid = seed => createHash('sha256').update(String(seed)).digest('hex').slice(0, 24);
+const iso = ms => new Date(Date.now() + ms).toISOString();
+const DAY = 86400000;
+
+function price(vehicle, journey) {
+  const j = journey.fromLocation && journey.toLocation ? journey : normalizeJourney(journey);
+  const points = [j.fromLocation, ...(j.stopLocations || []), j.toLocation];
+  const legs = []; let meters = 0, seconds = 0, basis = 'seeded_route';
+  for (let i = 1; i < points.length; i++) {
+    const part = legBetween(points[i-1], points[i]);
+    meters += part.meters; seconds += part.seconds;
+    if (part.basis !== 'seeded_route') basis = part.basis;
+    legs.push({from: points[i-1].key, to: points[i].key,
+      fromLabel: points[i-1].label, toLabel: points[i].label,
+      meters: part.meters, distanceMeters: part.meters, seconds: part.seconds});
+  }
+  let totalPaise;
+  if (j.trip === 'rental') totalPaise = vehicle.rentalBasePaise;
+  else {
+    totalPaise = Math.max(14900, Math.round(meters / 1000) * vehicle.perKmPaise);
+    if (j.trip === 'round_trip') totalPaise *= 2;
+    totalPaise = Math.min(totalPaise, 15000000); // demo fare cap Rs 1,50,000
+  }
+  return {meters, seconds, totalPaise, legs, fareBasis: basis, demo: true,
+    fareLabel: 'Demo fare estimate',
+    breakdown: [{label: j.trip === 'rental' ? 'rental_base' : 'distance_fare', amountPaise: totalPaise}]};
+}
+function discover(kind, target) {
+  const operator = 'Demo Partner (demo vehicle)';
+  if (kind === 'operator') return target === PARTNER_ID ? {partner: PARTNER_ID, name: operator, city: 'Surat'} : null;
+  const v = VEHICLES.find(x => x._id === target);
+  return v ? {partner: PARTNER_ID, name: v.vehicleName, operator, city: 'Surat', category: v.categoryKey, model: v.modelKey,
+    seats: v.seatCapacity, bags: v.luggageCapacity, features: v.features, photos: [], ac: 'ac', available: true} : null;
+}
+function seedBooking() {
+  const journey = normalizeJourney({from: 'surat-station', to: 'vesu', timing: 'scheduled', trip: 'one_way',
+    riders: 2, bags: 1, kind: 'category', key: 'sedan',
+    pickupAt: iso(DAY)});
+  const p = price(VEHICLES[0], journey);
+  return {
+    id: BOOKING_ID, _id: BOOKING_ID, bookingNumber: 'DEMO-0001',
+    state: 'confirmed', version: 1, pickupAt: journey.pickupAt, duePaise: p.totalPaise,
+    collectedPaise: 0, onlinePaidPaise: 0, advancePaidPaise: 0, paymentStatus: 'unpaid',
+    refundObligations: [], bookedVehicle: {vehicleName: 'Demo Sedan'},
+    pickup: journey.fromLabel, drop: journey.toLabel,
+    pickupLabel: journey.fromLabel, dropLabel: journey.toLabel,
+    fromLocation: journey.fromLocation, toLocation: journey.toLocation, demo: true,
+    partner: PARTNER_ID, branch: BRANCH_ID, vehicle: VEHICLES[0]._id,
+    assignmentState: 'accepted', driverId: DRIVER_ID,
+    dispatchDue: iso(3600000), deadline: iso(3600000),
+    driver: {firstName: 'Demo Driver', phone: '919000001203'}, pin: '1234',
+    quote: {id: oid('demo-quote'), journey, totalPaise: p.totalPaise, breakdown: p.breakdown,
+      legs: p.legs, meters: p.meters, seconds: p.seconds, cashEnabled: true, confirmation: 'instant',
+      expiresAt: iso(900000),
+      cancellation: [{minSec: 0, feePaise: 10000}, {minSec: 21600, feePaise: 0}]},
+    events: [{sequence: 1, type: 'booking_confirmed', createdAt: iso(0)}],
+  };
+}
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers?.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) {
+      const raw = part.slice(i + 1).trim();
+      try { out[part.slice(0, i).trim()] = decodeURIComponent(raw); }
+      catch { out[part.slice(0, i).trim()] = raw; }
+    }
+  }
+  return out;
+}
+function freshOps() {
+  return {extra: {}, patch: {}, gone: [], rates: {}, profile: null, menu: null,
+    menuRevision: 1, settings: null, settingsRevision: 1, settingsStage: 'published',
+    notifRead: [], notifAll: false, privacy: null};
+}
+function loadState(req) {
+  let state = null;
+  try {
+    const raw = parseCookies(req).tz_demo_state;
+    if (raw) state = unpackState(raw);
+  } catch { /* fresh demo state */ }
+  if (!state || typeof state !== 'object') {
+    state = {bookings: [seedBooking()], payments: [], quotes: {}, holds: {}, saved: []};
+  }
+  state.bookings = Array.isArray(state.bookings) && state.bookings.length ? state.bookings : [seedBooking()];
+  state.payments = state.payments || []; state.quotes = state.quotes || {};
+  state.holds = state.holds || {}; state.saved = state.saved || [];
+  state.ops = {...freshOps(), ...(state.ops || {})};
+  // Backfill fields the ops UIs read on bookings stored by older cookies.
+  for (const b of state.bookings) {
+    b.branch = b.branch || BRANCH_ID; b.partner = b.partner || PARTNER_ID;
+    b.vehicle = b.vehicle || VEHICLES[0]._id;
+    b.assignmentState = b.assignmentState || 'accepted';
+    b.driverId = b.driverId || DRIVER_ID;
+    b.events = b.events || []; b.refundObligations = b.refundObligations || [];
+  }
+  return state;
+}
+function userOf(req) {
+  const raw = parseCookies(req).tz_demo_user;
+  if (!raw) return null;
+  const [email, role] = raw.split('|');
+  const known = ACCOUNTS[email];
+  if (known) return {...known, email};
+  const r = role === 'partner' ? 'partner' : 'customer';
+  return {id: oid(email), role: r, ...(r === 'partner' ? {partnerStatus: 'pending'} : {}),
+    firstName: 'Demo', lastName: 'User', email, phone: ''};
+}
+
+// ---- synthetic seed rows for admin/partner/driver surfaces ----------------
+// Generated per request (dates stay fresh); mutations overlay via cookie.
+const seedFleet = () => VEHICLES.map((v, i) => ({
+  _id: v._id, vehicleName: v.vehicleName, vehicleNumber: 'GJ05DEMO' + (i + 1),
+  modelKey: v.modelKey, categoryKey: v.categoryKey,
+  vehicleType: v.categoryKey, fuelType: 'petrol',
+  seatCapacity: v.seatCapacity, luggageCapacity: v.luggageCapacity,
+  vehicleStatus: 'active', adminApproval: 'approved', availabilityStatus: 'available',
+  documentsUntil: iso(180 * DAY), branch: BRANCH_ID, partner: PARTNER_ID,
+  version: 1, vehiclePhotos: [], createdAt: iso(-30 * DAY),
+}));
+const seedSettlement = () => ({
+  _id: '65f000000000000000001290', partner: PARTNER_ID,
+  weekStart: iso(-14 * DAY), weekEnd: iso(-7 * DAY), statementAt: iso(-7 * DAY),
+  dueBy: iso(-5 * DAY), graceUntil: iso(-3 * DAY), bookingCount: 3,
+  commissionPaise: 4500, cashCollectedPaise: 90000, earningsPaise: 85500,
+  adjustmentsPaise: 0, amountDuePaise: 4500, paidPaise: 0, outstandingPaise: 4500,
+  status: 'due', restrictNewBookings: false, disputeStatus: 'none', disputeReason: null,
+  createdAt: iso(-7 * DAY), updatedAt: iso(-7 * DAY),
+});
+const seedCancelReview = () => ({
+  _id: '65f000000000000000001291', booking: BOOKING_ID, customer: CUSTOMER_ID,
+  partner: PARTNER_ID, kind: 'no_show', status: 'pending', feePaise: 0,
+  documentedArrival: true, arrivedAt: iso(-2 * DAY), contactAttempted: true,
+  validReason: false, exemption: null, requestedBy: PARTNER_ID, decidedBy: null,
+  decisionReason: null, createdAt: iso(-2 * DAY), updatedAt: iso(-2 * DAY),
+  history: [{status: 'pending', actor: PARTNER_ID, reason: 'Demo no-show report', at: iso(-2 * DAY)}],
+});
+const SEEDS = {
+  fleet: seedFleet,
+  branches: () => [{id: BRANCH_ID, _id: BRANCH_ID, name: 'Demo Surat branch',
+    branchCode: 'SURAT-DEMO', status: 'active', roles: ['owner'],
+    membership: '65f000000000000000001211', partner: PARTNER_ID, createdAt: iso(-30 * DAY)}],
+  team: () => [{_id: '65f000000000000000001212', name: 'Demo Driver', status: 'active',
+    branch: BRANCH_ID, version: 1,
+    driver: {_id: DRIVER_ID, status: 'approved', documentsUntil: iso(180 * DAY)}}],
+  staffList: () => [{_id: '65f000000000000000001213', user: '65f000000000000000001214',
+    status: 'active', branch: BRANCH_ID, createdAt: iso(-20 * DAY)}],
+  shifts: () => [{_id: '65f000000000000000001215', branch: BRANCH_ID,
+    start: iso(-3600000), end: iso(7 * 3600000), createdAt: iso(-DAY)}],
+  docReviews: () => [{_id: '65f000000000000000001216', kind: 'partner', status: 'approved',
+    createdAt: iso(-25 * DAY), documentsUntil: iso(180 * DAY),
+    decisionReason: 'Demo documents approved'}],
+  ledger: () => [
+    {_id: '65f000000000000000001217', kind: 'earnings', amountPaise: 28500,
+     booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
+    {_id: '65f000000000000000001218', kind: 'commission', amountPaise: -1500,
+     booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
+    {_id: '65f000000000000000001219', kind: 'cash', amountPaise: 30000,
+     booking: BOOKING_ID, partner: PARTNER_ID, createdAt: iso(-3 * DAY)},
+  ],
+  notifications: () => [
+    {_id: '65f000000000000000001220', type: 'booking/confirmed', readAt: null,
+     message: 'Demo booking DEMO-0001 is confirmed.', createdAt: iso(-3600000)},
+    {_id: '65f00000000000000000122a', type: 'settlement/due', readAt: null,
+     message: 'Demo weekly settlement statement is due.', createdAt: iso(-2 * 3600000)},
+  ],
+  cases: () => [
+    {_id: '65f000000000000000001230', kind: 'support', category: 'Demo enquiry',
+     status: 'open', priority: 'normal', version: 1, owner: CUSTOMER_ID, agent: null,
+     booking: BOOKING_ID, targetAt: iso(DAY), createdAt: iso(-DAY),
+     events: [{at: iso(-DAY), status: 'open', internal: false,
+       message: 'Demo support case: where is my driver?'}]},
+    {_id: '65f000000000000000001231', kind: 'safety', category: 'Demo safety report',
+     status: 'acknowledged', priority: 'high', version: 1, owner: CUSTOMER_ID, agent: null,
+     booking: BOOKING_ID, targetAt: iso(DAY), createdAt: iso(-2 * DAY),
+     events: [{at: iso(-2 * DAY), status: 'acknowledged', internal: false,
+       message: 'Demo safety case (synthetic, not a real incident).'}]},
+  ],
+  agreements: () => [{_id: '65f000000000000000001240', partner: PARTNER_ID, bps: 500,
+    agreementRef: 'DEMO-AGR-001', status: 'approved', author: ADMIN_ID, approver: ADMIN_ID,
+    effectiveFrom: iso(-30 * DAY), expiresAt: null, reason: 'Standard demo commission',
+    createdAt: iso(-30 * DAY), updatedAt: iso(-30 * DAY),
+    history: [{status: 'approved', actor: ADMIN_ID, reason: 'Demo seed', at: iso(-30 * DAY)}]}],
+  settlements: () => [seedSettlement()],
+  reversals: () => [{_id: '65f000000000000000001241', booking: BOOKING_ID, partner: PARTNER_ID,
+    status: 'recorded', refundedEligiblePaise: 10000, commissionReversalPaise: 500,
+    reason: 'Demo partial refund reversal', actor: ADMIN_ID,
+    createdAt: iso(-4 * DAY), updatedAt: iso(-4 * DAY)}],
+  cancelReviews: () => [seedCancelReview()],
+  invites: () => [{_id: '65f000000000000000001242', partner: PARTNER_ID, branch: null,
+    city: 'Surat', serviceAreas: ['Surat'], status: 'approved',
+    invitedBy: ADMIN_ID, approvedBy: ADMIN_ID, reason: 'Surat demo pilot invite',
+    createdAt: iso(-30 * DAY), updatedAt: iso(-30 * DAY),
+    history: [{status: 'approved', actor: ADMIN_ID, reason: 'Demo seed', at: iso(-30 * DAY)}]}],
+  freezes: () => [],
+  declared: () => [{_id: '65f000000000000000001243', driver: DRIVER_ID,
+    start: iso(-DAY), end: iso(-DAY + 4 * 3600000), kind: 'offline',
+    drivingSec: 3 * 3600, note: 'Demo declared work', version: 1,
+    createdAt: iso(-DAY), updatedAt: iso(-DAY)}],
+  blocks: () => [],
+};
+const defaultMenu = () => ({
+  greeting: 'Hi! How can TRIPZOVA help? (demo answers)',
+  fallback: 'Demo preview: contact support for anything else.',
+  escalate: true,
+  nodes: [
+    {id: 'demo-node-1', question: 'How do I book a ride?',
+     answer: 'Pick pickup and drop on the home page, choose a vehicle and confirm. Demo bookings use cash or demo payment.',
+     parent: '', roles: ['customer', 'partner', 'driver'], enabled: true, archived: false},
+    {id: 'demo-node-2', question: 'How do I cancel?',
+     answer: 'Open your trip and choose cancel. Free cancellation up to 6 hours before pickup in the demo policy.',
+     parent: '', roles: ['customer', 'partner', 'driver'], enabled: true, archived: false},
+  ],
+});
+const defaultPolicy = () => ({
+  quoteSec: 900, holdSec: 600, responseSec: 300, contactSec: 1800,
+  dutySec: 43200, restSec: 28800, turnaroundSec: 900, commissionBps: 500,
+  supportSec: 86400, pinAttempts: 3, cashEnabled: true, allowPickupCash: true,
+  bookingTypes: ['one_way', 'round_trip', 'rental'],
+  features: {immediate: true, reservations: true},
+  notifications: {enabled: true, templates: {}},
+});
+
+// Browsers silently drop a cookie above 4096 bytes, which lost the quote and
+// hold between checkout steps. Compress the state and shed the oldest demo
+// records until it fits. 'z.' marks the compressed form; older cookies still load.
+const COOKIE_BUDGET = 3700;
+const pack = state => 'z.' + brotliCompressSync(Buffer.from(JSON.stringify(state))).toString('base64url');
+function unpackState(raw) {
+  return JSON.parse(raw.startsWith('z.')
+    ? brotliDecompressSync(Buffer.from(raw.slice(2), 'base64url'), {maxOutputLength: 1 << 20}).toString()
+    : Buffer.from(raw, 'base64url').toString());
+}
+function packState(state) {
+  const dropOldest = map => { const keys = Object.keys(map || {}); if (keys.length > 1) { delete map[keys[0]]; return true; } return false; };
+  let text = pack(state);
+  while (text.length > COOKIE_BUDGET) {
+    if (!dropOldest(state.quotes) && !dropOldest(state.holds) &&
+        !(state.bookings.length > 1 && state.bookings.pop())) break;
+    text = pack(state);
+  }
+  return text;
+}
+
+export default function handler(req, res) {
+  const send = (status, body, cookies = []) => {
+    if (cookies.length) res.setHeader('Set-Cookie', cookies);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(status).json(body);
+  };
+  if (process.env.VERCEL_ENV === 'production') {
+    return send(503, {code: 'DEMO_API_DISABLED', message: 'Demo API is disabled in production.'});
+  }
+  const url = new URL(req.url || '/', 'http://preview.local');
+  // Tranche 15 routing: vercel.json rewrites /api/v2/:path* to
+  // /api/v2?__tz_path=:path* (the old [...path].js catch-all only matched
+  // one segment on Vercel, so /auth/login and /control/me 404'd). Accept
+  // that shape first, then the legacy req.query.path array/string, then
+  // the raw pathname (direct function hit / local tests).
+  const routed = req.query?.__tz_path ?? url.searchParams.get('__tz_path');
+  const parts = (routed != null && routed !== ''
+    ? String([].concat(routed).join('/')).split('/')
+    : [].concat(req.query?.path || []).flatMap(p => String(p).split('/')))
+    .map(p => { try { return decodeURIComponent(p); } catch { return p; } })
+    .filter(Boolean);
+  const path = parts.length ? '/' + parts.join('/')
+    : url.pathname.replace(/^\/api\/v2/, '') || '/';
+  const method = req.method || 'GET';
+  let body = (req.body && typeof req.body === 'object') ? req.body : {};
+  if (typeof req.body === 'string' && req.body.trim()) {
+    try { body = JSON.parse(req.body); } catch { body = {}; }
+    if (!body || typeof body !== 'object') body = {};
+  }
+  const query = {...Object.fromEntries(url.searchParams), ...(req.query || {})};
+  delete query.path; delete query.__tz_path;
+  const state = loadState(req);
+  const ops = state.ops;
+  const user = userOf(req);
+  const stateCookie = () => 'tz_demo_state=' + packState(state) +
+    '; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400';
+  const needUser = () => user || (send(401, {code: 'UNAUTHORIZED'}), null);
+  const needRole = (...roles) => {
+    if (!needUser()) return null;
+    if (!roles.includes(user.role)) { send(403, {code: 'FORBIDDEN'}); return null; }
+    return user;
+  };
+  // Collection overlay: code seeds + cookie extras, minus deletions, with
+  // cookie patches merged over seed/extra rows by id.
+  const rowId = r => r._id || r.id;
+  const coll = name => [...(SEEDS[name] ? SEEDS[name]() : []), ...(ops.extra[name] || [])]
+    .filter(r => !ops.gone.includes(name + ':' + rowId(r)))
+    .map(r => ({...r, ...(ops.patch[name + ':' + rowId(r)] || {})}));
+  const addRow = (name, row) => {
+    const full = {_id: oid(randomUUID()), createdAt: iso(0), updatedAt: iso(0), ...row};
+    (ops.extra[name] = ops.extra[name] || []).push(full);
+    return full;
+  };
+  const patchRow = (name, id, patch) => {
+    const key = name + ':' + id;
+    ops.patch[key] = {...(ops.patch[key] || {}), ...patch, updatedAt: iso(0)};
+    return coll(name).find(r => rowId(r) === id) || {_id: id, ...ops.patch[key]};
+  };
+  const dropRow = (name, id) => { ops.gone.push(name + ':' + id); };
+  const pageOf = rows => {
+    const page = Math.max(1, Number(query.page || 1) || 1);
+    const size = 20;
+    return {rows: rows.slice((page - 1) * size, page * size),
+      more: rows.length > page * size, demo: true};
+  };
+  const sendCsv = (rows, filename) => {
+    if (typeof res.send !== 'function') return send(200, {rows, demo: true});
+    const keys = [...new Set(rows.flatMap(r => Object.keys(r)))];
+    const cell = v => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="' + filename + '"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send([keys.join(','),
+      ...rows.map(r => keys.map(k => cell(typeof r[k] === 'object' ? JSON.stringify(r[k]) : r[k])).join(','))].join('\n'));
+  };
+  const staffUntil = () => iso(8 * 3600000);
+
+  // ---- public ------------------------------------------------------------
+  if (path === '/capabilities') return send(200, {
+    google: false, inventory: true, apiVersion: 2, inventoryMode: 'v2',
+    policyVersion: 'demo-2026-v1', payments: true, paymentMode: 'demo',
+    ownerPolicyVersion: 'owner-2026-12-30-v1', demo: true,
+    scope: {rides: true, tours: false, coupons: false, rewards: false},
+    safety: {monitored: false, emergencyNumber: '112'},
+  });
+  if (path === '/locations/suggest' || path === '/locations') {
+    return send(200, {items: suggestPlaces(query.q ?? query.query ?? '', query.limit),
+      demo: true, source: 'bundled-india-dataset',
+      note: 'Demo suggestions; any Indian place can also be typed as free text.'});
+  }
+  if (path === '/catalog') return send(200, {
+    places: INDIA_PLACES.map(p => ({key: p.key, name: p.name, label: p.name,
+      state: p.state, lat: p.lat, lng: p.lng, coordinates: p.coordinates, type: p.type})),
+    vehicles: VEHICLES.map(({perKmPaise, rentalBasePaise, ...v}) => v),
+    more: {vehicles: false}, cashEnabled: true, demo: true,
+    locations: {suggest: '/api/v2/locations/suggest?q=', freeText: true, country: 'IN'},
+  });
+  if (path === '/offers') {
+    // Any India pickup/drop: keys, free-text labels, or flat
+    // fromLabel/fromLat/fromLng/fromState (+ pickup*/drop* aliases).
+    const journey = normalizeJourney({...query, trip: query.trip || 'one_way',
+      riders: Number(query.riders || 1), bags: Number(query.bags || 0)});
+    const items = VEHICLES
+      .filter(v => !query.key ? true
+        : query.kind === 'exact' ? v._id === query.key
+        : query.kind === 'model' ? v.modelKey === query.key : v.categoryKey === query.key)
+      .filter(v => v.seatCapacity >= journey.riders && v.luggageCapacity >= journey.bags)
+      .map(v => { const p = price(v, journey); return {
+        partner: PARTNER_ID, legs: p.legs, meters: p.meters, seconds: p.seconds, photos: [],
+        rating: null, operator: 'Demo Partner (demo vehicle)', features: v.features, ac: 'AC',
+        vehicleId: v._id, name: v.vehicleName, seats: v.seatCapacity, bags: v.luggageCapacity,
+        model: v.modelKey, category: v.categoryKey, totalPaise: p.totalPaise,
+        currency: 'INR', breakdown: p.breakdown, demo: true, fareLabel: p.fareLabel,
+        fareBasis: p.fareBasis, distanceKm: Math.round(p.meters / 100) / 10,
+        fromLocation: journey.fromLocation, toLocation: journey.toLocation}; });
+    return send(200, {items, nextCursor: null, demo: true, journey});
+  }
+
+  // ---- auth --------------------------------------------------------------
+  if (path === '/auth/login' && method === 'POST') {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!ACCOUNTS[email] || body.password !== DEMO_PASSWORD) {
+      return send(401, {code: 'INVALID_CREDENTIALS',
+        message: 'Demo preview: use demo-customer@example.invalid, demo-partner@example.invalid, ' +
+          'demo-driver@example.invalid or demo-admin@example.invalid / TripzovaDemo@2026'});
+    }
+    const cookies = ['tz_demo_user=' + encodeURIComponent(email) +
+      '; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400'];
+    // Demo admin is auto-elevated for staff scopes (preview only).
+    if (ACCOUNTS[email].role === 'admin') {
+      cookies.push('tz_demo_staff=' + encodeURIComponent(staffUntil()) +
+        '; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800');
+    }
+    return send(200, {user: {...ACCOUNTS[email], email}}, cookies);
+  }
+  if (path === '/auth/register' && method === 'POST') {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email) return send(422, {code: 'INVALID'});
+    const role = body.role === 'partner' ? 'partner' : 'customer';
+    const u = {id: oid(email), role, ...(role === 'partner' ? {partnerStatus: 'pending'} : {}),
+      firstName: body.firstName || 'Demo', lastName: body.lastName || 'User', email, phone: body.phone || ''};
+    return send(200, {user: u},
+      ['tz_demo_user=' + encodeURIComponent(email + '|' + role) + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400']);
+  }
+  if (path === '/auth/logout') return send(200, {ok: true},
+    ['tz_demo_user=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
+     'tz_demo_staff=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0']);
+  if (path === '/auth/refresh') return user ? send(200, {ok: true}) : send(401, {code: 'UNAUTHORIZED'});
+  if (path === '/auth/forgot-password') return send(200, {message: 'Demo preview: no email is sent. Use the demo login.'});
+  if (path === '/me') return user ? send(200, {user}) : send(401, {code: 'UNAUTHORIZED'});
+
+  // ---- help / support cases ----------------------------------------------
+  const menu = () => ops.menu || defaultMenu();
+  if (path === '/help/menu' || path === '/help/public') return send(200, menu());
+  if (path === '/help/cases') {
+    if (!needUser()) return;
+    if (method === 'POST') {
+      const row = addRow('cases', {kind: body.kind === 'safety' ? 'safety' : 'support',
+        category: body.category || 'General', status: 'open', priority: 'normal',
+        version: 1, owner: user.id, agent: null, booking: body.booking || null,
+        targetAt: iso(DAY),
+        events: [{at: iso(0), status: 'open', internal: false, message: body.message || ''}]});
+      return send(200, {...row, ok: true, demo: true}, [stateCookie()]);
+    }
+    let rows = coll('cases').filter(c => user.role === 'admin' || c.owner === user.id);
+    if (query.status) rows = rows.filter(c => c.status === query.status);
+    return send(200, pageOf(rows));
+  }
+  const caseMatch = path.match(/^\/(?:help|control)\/cases\/([A-Za-z0-9_-]+)$/);
+  if (caseMatch && method === 'POST') {
+    if (path.startsWith('/control/')) { if (!needRole('admin')) return; }
+    else if (!needUser()) return;
+    const existing = coll('cases').find(c => c._id === caseMatch[1]);
+    if (!existing) return send(404, {code: 'NOT_FOUND'});
+    const status = body.status || existing.status;
+    const row = patchRow('cases', existing._id, {status,
+      priority: body.priority || existing.priority,
+      agent: body.assignTo || (path.startsWith('/control/') ? user.id : existing.agent),
+      version: (existing.version || 1) + 1,
+      events: [...(existing.events || []),
+        {at: iso(0), status, internal: !!body.internal, message: body.message || ''}]});
+    return send(200, row, [stateCookie()]);
+  }
+
+  // ---- profile / privacy / evidence (Controls.jsx) ------------------------
+  if (path === '/contact-change') {
+    if (!needUser()) return;
+    return send(200, method === 'POST' ? {ok: true, demo: true} : {channels: [], demo: true});
+  }
+  if (path === '/privacy') {
+    if (!needUser()) return;
+    if (method === 'POST') {
+      ops.privacy = {consent: !!body.consent,
+        status: body.action === 'request' ? 'requested' : 'active'};
+      return send(200, {ok: true, ...ops.privacy}, [stateCookie()]);
+    }
+    return send(200, ops.privacy || {consent: true, status: 'active', demo: true});
+  }
+  if (path === '/profile' && method === 'POST') {
+    if (!needUser()) return;
+    return send(200, {ok: true, demo: true});
+  }
+  if (/^\/evidence\/[^/]+\/[^/]+(\/[^/]+)?$/.test(path)) {
+    if (!needUser()) return;
+    if (method === 'GET') return send(200, {rows: [], enabled: false, requiredDocTypes: [], demo: true});
+    return send(200, {ok: true, demo: true});
+  }
+  if (path === '/notifications') {
+    if (!needUser()) return;
+    const items = coll('notifications').map(n => ({...n,
+      readAt: n.readAt || (ops.notifAll || ops.notifRead.includes(n._id) ? iso(0) : null)}));
+    return send(200, {items, unreadCount: items.filter(n => !n.readAt).length,
+      nextCursor: null, demo: true});
+  }
+  if (path === '/notifications/read-all' && method === 'POST') {
+    if (!needUser()) return;
+    ops.notifAll = true;
+    return send(200, {ok: true}, [stateCookie()]);
+  }
+  const notifRead = path.match(/^\/notifications\/([^/]+)\/read$/);
+  if (notifRead && method === 'POST') {
+    if (!needUser()) return;
+    ops.notifRead.push(notifRead[1]);
+    return send(200, {ok: true}, [stateCookie()]);
+  }
+
+  // ---- partner / driver operations (Operations.jsx, OwnerOpsPartner) -----
+  const profile = () => ops.profile || {displayName: 'Demo Partner',
+    businessName: 'Demo Partner (Surat)', city: 'Surat', address: 'Demo Depot, Surat',
+    phone: '919000001202', __v: 1};
+  const calendar = () => [
+    ...state.bookings.filter(b => !['cancelled', 'completed'].includes(b.state)).map(b => ({
+      _id: oid('cal-' + b.id), resourceId: b.vehicle, kind: 'booking',
+      start: b.pickupAt, end: iso(Date.parse(b.pickupAt) - Date.now() + 3600000),
+      hold: b.id, blockOwner: PARTNER_ID, state: 'active'})),
+    ...coll('blocks').map(b => ({_id: b._id, resourceId: b.vehicleId, kind: b.kind,
+      start: b.start, end: b.end, hold: b._id, blockOwner: b.blockOwner || user?.id, state: 'active'})),
+  ];
+  if (path === '/operations' && method === 'GET') {
+    if (!needUser()) return;
+    const reviews = coll('docReviews');
+    if (user.role === 'partner' && user.partnerStatus !== 'approved') {
+      return send(200, {onboarding: true, reviews, branches: [], more: {}, demo: true});
+    }
+    if (user.role === 'partner') {
+      const summaryMap = {};
+      for (const b of state.bookings) {
+        const s = summaryMap[b.state] = summaryMap[b.state] ||
+          {_id: b.state, count: 0, outstanding: 0, cash: 0};
+        s.count += 1; s.outstanding += Math.max(0, (b.duePaise || 0) - (b.collectedPaise || 0));
+        s.cash += b.reportedCash || 0;
+      }
+      const totals = {earnings: 28500, commission: 1500, net_pending: 4500, cash: 30000,
+        refund_due: 0, adjustment: 0, settlement_adjustment: 0};
+      return send(200, {onboarding: false, profile: profile(), branches: coll('branches'),
+        staffList: coll('staffList'), reviews, team: coll('team'), fleet: coll('fleet'),
+        calendar: calendar(), ledger: coll('ledger'), summary: Object.values(summaryMap),
+        totals, photosEnabled: false, more: {}, demo: true,
+        rates: Object.fromEntries(coll('fleet').map(v => [v._id,
+          ops.rates[v._id] || {perKmPaise: 1800, rentalBasePaise: 150000, fixedPaise: 14900}])),
+        bookings: state.bookings.map(b => ({_id: b.id, booking: b.id,
+          bookingNumber: b.bookingNumber, state: b.state, pickupAt: b.pickupAt,
+          dispatchDue: b.dispatchDue, branch: b.branch, version: b.version}))});
+    }
+    const isDriver = user.role === 'driver';
+    return send(200, {onboarding: false,
+      driver: isDriver ? {_id: DRIVER_ID, status: 'approved', documentsUntil: iso(180 * DAY)} : null,
+      branches: isDriver ? coll('branches') : [], reviews, shifts: isDriver ? coll('shifts') : [],
+      duty: 43200, rest: 28800, fleet: [], team: [], calendar: [], ledger: [],
+      staffList: [], profile: null, summary: [], totals: {}, more: {}, demo: true,
+      assignments: isDriver ? state.bookings.map(b => ({_id: b.id, booking: b.id,
+        bookingNumber: b.bookingNumber, state: b.assignmentState || 'offered',
+        active: !['completed', 'cancelled'].includes(b.state),
+        pickupAt: b.pickupAt, deadline: b.deadline})) : []});
+  }
+  if (path === '/operations/history') {
+    if (!needUser()) return;
+    const type = query.type || 'reviews';
+    const rows = type === 'bookings'
+      ? state.bookings.map(b => ({_id: b.id, bookingNumber: b.bookingNumber,
+          state: b.state, createdAt: b.pickupAt}))
+      : type === 'assignments'
+        ? state.bookings.map(b => ({_id: b.id, booking: b.id,
+            state: b.assignmentState, createdAt: b.pickupAt}))
+        : coll('docReviews');
+    return send(200, pageOf(rows));
+  }
+  if (path === '/operations/documents' && method === 'POST') {
+    if (!needUser()) return;
+    const row = addRow('docReviews', {kind: body.vehicleId ? 'vehicle' : user.role,
+      status: 'pending', reference: body.reference || '', vehicle: body.vehicleId || null,
+      documentsUntil: body.expiresAt || null, decisionReason: null});
+    return send(200, row, [stateCookie()]);
+  }
+  if (path === '/partner/analytics') {
+    if (!needRole('partner', 'admin')) return;
+    const months = Array.from({length: 6}, (_, i) => {
+      const d = new Date(); d.setMonth(d.getMonth() - (5 - i));
+      return {month: d.toISOString().slice(0, 7), bookings: i === 5 ? state.bookings.length : 0,
+        completed: 0, cancelled: 0, grossCompletedPaise: 0, collectedPaise: 0, outstandingPaise: 0};
+    });
+    return send(200, {basis: 'Demo recorded bookings by pickup month', timezone: 'Asia/Kolkata',
+      rating: null, months, demo: true});
+  }
+  if (path === '/driver/activity') {
+    if (!needRole('driver', 'admin')) return;
+    const months = Array.from({length: 6}, (_, i) => {
+      const d = new Date(); d.setMonth(d.getMonth() - (5 - i));
+      return {month: d.toISOString().slice(0, 7),
+        assignments: i === 5 ? state.bookings.length : 0, completed: 0};
+    });
+    return send(200, {note: 'Demo assignment activity; this is not a pay calculation.',
+      timezone: 'Asia/Kolkata', months,
+      totals: {assignments: state.bookings.length,
+        completed: state.bookings.filter(b => b.state === 'completed').length}, demo: true});
+  }
+  if (path === '/partner/settlements' && method === 'GET') {
+    if (!needRole('partner', 'admin')) return;
+    return send(200, pageOf(coll('settlements')));
+  }
+  const partnerSettlement = path.match(/^\/partner\/settlements\/([^/]+)\/(dispute|payment-status)$/);
+  if (partnerSettlement) {
+    if (!needRole('partner', 'admin')) return;
+    const existing = coll('settlements').find(s => s._id === partnerSettlement[1]);
+    if (!existing) return send(404, {code: 'NOT_FOUND'});
+    if (partnerSettlement[2] === 'payment-status') {
+      return send(200, {statement: existing, demo: true});
+    }
+    const row = patchRow('settlements', existing._id,
+      {disputeStatus: 'requested', disputeReason: body.reason || ''});
+    return send(200, {statement: row, demo: true}, [stateCookie()]);
+  }
+  if (path === '/partner/cancellation-reviews') {
+    if (!needRole('partner', 'admin')) return;
+    return send(200, pageOf(coll('cancelReviews')));
+  }
+  if (path === '/partner/statements') {
+    if (!needRole('partner', 'admin')) return;
+    if (query.csv) return sendCsv(coll('ledger'), 'demo-statements.csv');
+    return send(200, {rows: coll('ledger'), demo: true});
+  }
+  if (path === '/driver/declared-work' && method === 'GET') {
+    if (!needRole('driver', 'admin')) return;
+    return send(200, pageOf(coll('declared')));
+  }
+  if (path === '/driver/declared-work' && method === 'POST') {
+    if (!needRole('driver', 'admin')) return;
+    const row = addRow('declared', {driver: user.id, start: body.start, end: body.end,
+      kind: body.kind || 'declared', drivingSec: body.drivingSec ?? null,
+      note: body.note || '', version: 1});
+    return send(200, row, [stateCookie()]);
+  }
+  const declaredMatch = path.match(/^\/driver\/declared-work\/([^/]+)$/);
+  if (declaredMatch && (method === 'PATCH' || method === 'DELETE')) {
+    if (!needRole('driver', 'admin')) return;
+    if (method === 'DELETE') {
+      dropRow('declared', declaredMatch[1]);
+      return send(200, {ok: true, demo: true}, [stateCookie()]);
+    }
+    const existing = coll('declared').find(r => r._id === declaredMatch[1]);
+    const row = patchRow('declared', declaredMatch[1], {start: body.start, end: body.end,
+      kind: body.kind, drivingSec: body.drivingSec ?? null, note: body.note || '',
+      version: (existing?.version || 1) + 1});
+    return send(200, row, [stateCookie()]);
+  }
+
+  // Partner/driver mutations (command() posts; idempotency key ignored in demo).
+  if (method === 'POST' && path === '/partner/profile') {
+    if (!needRole('partner')) return;
+    ops.profile = {...profile(), ...body, __v: (profile().__v || 1) + 1};
+    delete ops.profile.expectedVersion;
+    return send(200, ops.profile, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/partner/staff') {
+    if (!needRole('partner')) return;
+    const row = addRow('staffList', {user: body.userId || '', status: 'invited', branch: body.branchId});
+    return send(200, row, [stateCookie()]);
+  }
+  const staffMatch = path.match(/^\/partner\/staff\/([^/]+)\/(revoke|join)$/);
+  if (method === 'POST' && staffMatch) {
+    if (!needRole('partner')) return;
+    const row = patchRow('staffList', staffMatch[1],
+      {status: staffMatch[2] === 'revoke' ? 'revoked' : 'active'});
+    return send(200, row, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/partner/branches') {
+    if (!needRole('partner')) return;
+    const row = addRow('branches', {name: body.branchCode || 'Demo branch',
+      branchCode: body.branchCode || '', status: 'active', roles: ['owner'],
+      membership: oid(randomUUID()), partner: PARTNER_ID});
+    row.id = row._id;
+    return send(200, row, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/drivers') {
+    if (!needRole('partner', 'admin')) return;
+    const row = addRow('team', {name: 'Invited demo driver', status: 'invited',
+      branch: body.branchId || BRANCH_ID, version: 1,
+      driver: {_id: body.userId || oid(randomUUID()), status: 'pending', documentsUntil: null}});
+    return send(200, row, [stateCookie()]);
+  }
+  const driverAdmin = path.match(/^\/drivers\/([^/]+)\/(approve|join)$/);
+  if (method === 'POST' && driverAdmin) {
+    if (!needRole('admin', 'driver', 'partner')) return;
+    return send(200, {ok: true, demo: true, id: driverAdmin[1],
+      status: driverAdmin[2] === 'approve' ? 'approved' : 'active'}, [stateCookie()]);
+  }
+  const teamMatch = path.match(/^\/partner\/drivers\/([^/]+)\/(suspend|reinstate)$/);
+  if (method === 'POST' && teamMatch) {
+    if (!needRole('partner', 'admin')) return;
+    const member = coll('team').find(m => m.driver?._id === teamMatch[1]);
+    const row = member ? patchRow('team', member._id,
+      {status: teamMatch[2] === 'suspend' ? 'suspended' : 'active',
+       version: (member.version || 1) + 1}) : {ok: true};
+    return send(200, row, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/partner/fleet') {
+    if (!needRole('partner', 'admin')) return;
+    const row = addRow('fleet', {vehicleName: body.vehicleName || 'Demo vehicle',
+      vehicleNumber: body.vehicleNumber || 'GJ05DEMO9', modelKey: body.modelKey || 'demo',
+      categoryKey: body.categoryKey || 'sedan', vehicleType: body.vehicleType || 'sedan',
+      fuelType: body.fuelType || 'petrol',
+      seatCapacity: Number(body.seatCapacity || 4),
+      luggageCapacity: Number(body.luggageCapacity || 2),
+      vehicleStatus: 'active', adminApproval: 'pending', availabilityStatus: 'available',
+      documentsUntil: iso(180 * DAY), branch: body.branchId || BRANCH_ID,
+      partner: PARTNER_ID, version: 1, vehiclePhotos: []});
+    return send(200, row, [stateCookie()]);
+  }
+  const fleetMatch = path.match(/^\/partner\/fleet\/([^/]+)\/(edit|archive|photo|approve)$/);
+  if (method === 'POST' && fleetMatch) {
+    if (!needRole('partner', 'admin')) return;
+    const existing = coll('fleet').find(v => v._id === fleetMatch[1]);
+    const patch = {version: (existing?.version || 1) + 1};
+    if (fleetMatch[2] === 'edit') Object.assign(patch, body);
+    if (fleetMatch[2] === 'archive') patch.vehicleStatus = 'inactive';
+    if (fleetMatch[2] === 'approve') {
+      patch.adminApproval = 'approved';
+      patch.documentsUntil = body.documentsUntil || iso(180 * DAY);
+    }
+    delete patch.expectedVersion;
+    const row = patchRow('fleet', fleetMatch[1], patch);
+    return send(200, row, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/partner/rate-proposals') {
+    if (!needRole('partner')) return;
+    if (body.vehicleId) ops.rates[body.vehicleId] = {...body};
+    const row = addRow('docReviews', {kind: 'pricing', status: 'pending',
+      vehicle: body.vehicleId || null, documentsUntil: null, decisionReason: null});
+    return send(200, row, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/partner/blocks') {
+    if (!needRole('partner')) return;
+    const row = addRow('blocks', {kind: body.kind || 'blocked', start: body.start, end: body.end,
+      branch: body.branchId, vehicleId: body.vehicleId, reason: body.reason || '',
+      blockOwner: user.id});
+    return send(200, row, [stateCookie()]);
+  }
+  const blockRelease = path.match(/^\/partner\/blocks\/([^/]+)\/release$/);
+  if (method === 'POST' && blockRelease) {
+    if (!needRole('partner')) return;
+    dropRow('blocks', blockRelease[1]);
+    return send(200, {ok: true, demo: true}, [stateCookie()]);
+  }
+  if (method === 'POST' && path === '/shifts') {
+    if (!needRole('driver', 'partner')) return;
+    const row = addRow('shifts', {branch: body.branchId, start: body.start, end: body.end});
+    return send(200, row, [stateCookie()]);
+  }
+
+  // ---- admin / staff control (Admin.jsx, Controls.jsx, OwnerOpsAdmin) ----
+  if (path.startsWith('/control/')) {
+    if (!needRole('admin')) return;
+    const sub = path.slice('/control/'.length);
+    const seg = sub.split('/');
+    if (sub === 'me') return send(200, {scopes: STAFF_SCOPES, staffUntil: staffUntil(), demo: true});
+    if (sub === 'verify' && method === 'POST') {
+      if (String(body.code || '') !== DEMO_MFA_CODE) {
+        return send(403, {code: 'INVALID_FACTOR',
+          message: 'Demo preview: the staff verification code is 123456.'});
+      }
+      return send(200, {staffUntil: staffUntil(), demo: true},
+        ['tz_demo_staff=' + encodeURIComponent(staffUntil()) +
+         '; Path=/; HttpOnly; SameSite=Lax; Max-Age=28800']);
+    }
+    if (sub === 'enroll' && method === 'POST') {
+      if (body.confirm) {
+        if (String(body.code || '') !== DEMO_MFA_CODE) {
+          return send(403, {code: 'INVALID_FACTOR',
+            message: 'Demo preview: the staff verification code is 123456.'});
+        }
+        return send(200, {codes: ['DEMO-0001', 'DEMO-0002', 'DEMO-0003'], demo: true});
+      }
+      return send(200, {seed: 'DEMOSEED123456 (demo only, not a real secret)', demo: true});
+    }
+    if (sub === 'menu') {
+      if (method === 'POST') {
+        ops.menu = body.menu || menu();
+        ops.menuRevision += 1;
+        return send(200, {ok: true, revision: ops.menuRevision, demo: true}, [stateCookie()]);
+      }
+      return send(200, {menu: menu(), revision: ops.menuRevision, demo: true,
+        history: [{revision: ops.menuRevision, createdAt: iso(-DAY)}]});
+    }
+    if (sub === 'settings') {
+      const policy = ops.settings || defaultPolicy();
+      if (method === 'POST') {
+        ops.settings = body.policy || policy;
+        ops.settingsStage = body.stage || 'draft';
+        ops.settingsRevision += 1;
+        return send(200, {ok: true, revision: ops.settingsRevision,
+          stage: ops.settingsStage, demo: true}, [stateCookie()]);
+      }
+      return send(200, {policy, published: defaultPolicy(),
+        revision: ops.settingsRevision, stage: ops.settingsStage, demo: true,
+        history: [{revision: ops.settingsRevision, stage: ops.settingsStage,
+          createdAt: iso(-DAY), reason: 'Demo policy'}]});
+    }
+    // Owner-ops collections.
+    const ownerLists = {'commission-agreements': 'agreements', settlements: 'settlements',
+      'refund-reversals': 'reversals', 'cancellation-reviews': 'cancelReviews',
+      'launch-invites': 'invites', 'launch-freezes': 'freezes'};
+    if (seg.length === 1 && ownerLists[seg[0]] && method === 'GET') {
+      let rows = coll(ownerLists[seg[0]]);
+      if (query.partner) rows = rows.filter(r => r.partner === query.partner);
+      if (query.booking) rows = rows.filter(r => r.booking === query.booking);
+      if (query.status) rows = rows.filter(r => r.status === query.status);
+      return send(200, pageOf(rows));
+    }
+    if (sub === 'commission-agreements' && method === 'POST') {
+      const row = addRow('agreements', {partner: body.partner, bps: Number(body.bps || 500),
+        agreementRef: body.agreementRef || 'DEMO-AGR', status: 'draft', author: user.id,
+        approver: null, effectiveFrom: body.effectiveFrom || iso(0),
+        expiresAt: body.expiresAt || null, reason: body.reason || '', history: []});
+      return send(200, {...row, id: row._id}, [stateCookie()]);
+    }
+    if (sub === 'launch-invites' && method === 'POST') {
+      const row = addRow('invites', {partner: body.partner, branch: body.branch || null,
+        city: body.city || 'Surat', serviceAreas: body.serviceAreas || [body.city || 'Surat'],
+        status: 'invited', invitedBy: user.id, approvedBy: null,
+        reason: body.reason || '', history: []});
+      return send(200, {...row, id: row._id}, [stateCookie()]);
+    }
+    if (sub === 'settlements/generate' && method === 'POST') {
+      const {_id, ...seed} = seedSettlement();
+      const row = addRow('settlements', {...seed,
+        partner: body.partner || PARTNER_ID, weekStart: body.at || iso(-7 * DAY),
+        weekEnd: iso(0), statementAt: iso(0), dueBy: iso(2 * DAY), graceUntil: iso(4 * DAY),
+        status: 'due'});
+      return send(200, {statement: row, demo: true}, [stateCookie()]);
+    }
+    if (sub === 'launch-metrics' && method === 'GET') {
+      const active = coll('freezes').find(f => f.active);
+      return send(200, {verdict: active ? 'frozen' : 'healthy', attempts: 12,
+        unexpectedFailures: 0, failureBps: 0, windowSec: 1800,
+        frozen: !!active, freezeId: active?._id || null, assessmentOnly: true,
+        freezeWouldTrigger: false, rollbackReview: false, severeEvents: [],
+        automaticDestructiveRollback: false, preserveCommittedTripsAndLedger: true,
+        demo: true});
+    }
+    if (sub === 'launch-metrics/assess' && method === 'POST') {
+      const active = coll('freezes').find(f => f.active);
+      return send(200, {frozen: !!active, freezeId: active?._id || null, demo: true});
+    }
+    if (sub === 'launch-metrics/severe' && method === 'POST') {
+      const row = addRow('freezes', {active: true, severeEvent: body.failureKind || null,
+        reason: body.reason || '', releasedBy: null, releasedAt: null, releaseReason: null});
+      return send(200, {frozen: true, freezeId: row._id, demo: true}, [stateCookie()]);
+    }
+    if (sub === 'launch-freeze/release' && method === 'POST') {
+      const active = coll('freezes').find(f => f.active);
+      if (!active) return send(409, {code: 'NO_ACTIVE_FREEZE'});
+      patchRow('freezes', active._id, {active: false, releasedBy: user.id,
+        releasedAt: iso(0), releaseReason: body.reason || ''});
+      return send(200, {freezeId: active._id, demo: true}, [stateCookie()]);
+    }
+    const refundReversal = sub.match(/^bookings\/([^/]+)\/refund-reversal$/);
+    if (refundReversal && method === 'POST') {
+      const booking = state.bookings.find(b => b.id === refundReversal[1]);
+      const refunded = Number(body.refundedEligiblePaise || 0);
+      const row = addRow('reversals', {booking: refundReversal[1],
+        partner: booking?.partner || PARTNER_ID, status: 'recorded',
+        refundedEligiblePaise: refunded,
+        commissionReversalPaise: Math.round(refunded * 0.05),
+        reason: body.reason || '', actor: user.id});
+      return send(200, {id: row._id, commissionReversalPaise: row.commissionReversalPaise,
+        eligibleFarePaise: booking?.duePaise ?? null, demo: true}, [stateCookie()]);
+    }
+    const reversalDetail = sub.match(/^refund-reversals\/([^/]+)$/);
+    if (reversalDetail && method === 'GET') {
+      const row = coll('reversals').find(r => r._id === reversalDetail[1]);
+      return row ? send(200, {reversal: row, demo: true})
+        : send(404, {code: 'NOT_FOUND'});
+    }
+    const decision = sub.match(/^(commission-agreements|cancellation-reviews|launch-invites)\/([^/]+)\/decision$/);
+    if (decision && method === 'POST') {
+      const name = ownerLists[decision[1]];
+      const existing = coll(name).find(r => r._id === decision[2]);
+      if (!existing) return send(404, {code: 'NOT_FOUND'});
+      const patch = {status: body.action,
+        history: [...(existing.history || []),
+          {status: body.action, actor: user.id, reason: body.reason || '', at: iso(0)}]};
+      if (decision[1] === 'commission-agreements') patch.approver = user.id;
+      if (decision[1] === 'launch-invites') patch.approvedBy = user.id;
+      if (decision[1] === 'cancellation-reviews') {
+        patch.decidedBy = user.id; patch.decisionReason = body.reason || '';
+        const booking = state.bookings.find(b => b.id === existing.booking);
+        patch.feePaise = body.action === 'approved' && existing.kind === 'no_show'
+          ? Math.min(10000, Math.round((booking?.duePaise || 0) * 0.1)) : 0;
+      }
+      const row = patchRow(name, decision[2], patch);
+      return send(200, {...row, id: row._id}, [stateCookie()]);
+    }
+    const settlementAction = sub.match(/^settlements\/([^/]+)\/(payment|dispute)$/);
+    if (settlementAction && method === 'POST') {
+      const existing = coll('settlements').find(s => s._id === settlementAction[1]);
+      if (!existing) return send(404, {code: 'NOT_FOUND'});
+      let patch;
+      if (settlementAction[2] === 'payment') {
+        const paidPaise = (existing.paidPaise || 0) + Number(body.amountPaise || 0);
+        const outstandingPaise = Math.max(0, (existing.amountDuePaise || 0) - paidPaise);
+        patch = {paidPaise, outstandingPaise,
+          status: outstandingPaise === 0 ? 'paid' : 'partially_paid',
+          restrictNewBookings: false};
+      } else {
+        patch = {disputeStatus: body.approved ? 'approved' : 'rejected',
+          restrictNewBookings: body.approved ? false : existing.restrictNewBookings};
+      }
+      const row = patchRow('settlements', settlementAction[1], patch);
+      return send(200, {statement: row, demo: true}, [stateCookie()]);
+    }
+    // Generic admin lists (Admin.jsx View) and row actions (Controls.jsx).
+    const adminRows = name => {
+      switch (name) {
+        case 'accounts': return Object.entries(ACCOUNTS).map(([email, a]) =>
+          ({_id: a.id, email, role: a.role, partnerStatus: a.partnerStatus || null,
+            state: 'active', version: 1, createdAt: iso(-30 * DAY)}));
+        case 'approvals': return [
+          {_id: '65f000000000000000001250', kind: 'partner', status: 'pending',
+           state: 'pending', version: 1, createdAt: iso(-DAY)},
+          {_id: '65f000000000000000001251', kind: 'pricing', status: 'pending',
+           state: 'pending', version: 1, createdAt: iso(-DAY)}];
+        case 'drivers': return [{_id: DRIVER_ID, status: 'approved', state: 'approved',
+          version: 1, branch: BRANCH_ID, documentsUntil: iso(180 * DAY), createdAt: iso(-30 * DAY)}];
+        case 'fleet': return coll('fleet');
+        case 'schedule': return calendar();
+        case 'bookings': return state.bookings.map(b => ({_id: b.id,
+          bookingNumber: b.bookingNumber, state: b.state, version: b.version,
+          pickupAt: b.pickupAt, duePaise: b.duePaise, partner: b.partner, createdAt: b.pickupAt}));
+        case 'events': return state.bookings.flatMap(b => (b.events || []).map(e =>
+          ({_id: oid(b.id + e.sequence), booking: b.id, type: e.type, createdAt: e.createdAt})));
+        case 'assignments': return state.bookings.map(b => ({_id: oid('asg-' + b.id),
+          booking: b.id, driver: b.driverId, status: b.assignmentState,
+          state: b.assignmentState, createdAt: b.pickupAt}));
+        case 'ledger': return coll('ledger');
+        case 'support': return coll('cases').filter(c => c.kind === 'support');
+        case 'safety': return coll('cases').filter(c => c.kind === 'safety');
+        case 'jobs': return [{_id: '65f000000000000000001252', kind: 'notification',
+          status: 'queued', state: 'queued', version: 1, createdAt: iso(-3600000)}];
+        case 'audit': return [{_id: '65f000000000000000001253', action: 'demo_seed',
+          actor: ADMIN_ID, createdAt: iso(-DAY)}];
+        case 'denials': return [{_id: '65f000000000000000001254', code: 'DEMO_DENIAL',
+          actor: CUSTOMER_ID, createdAt: iso(-DAY)}];
+        case 'privacy': return [{_id: '65f000000000000000001255', user: CUSTOMER_ID,
+          status: 'active', consent: true, createdAt: iso(-DAY)}];
+        case 'staff': return [{_id: '65f000000000000000001256', user: ADMIN_ID,
+          scopes: STAFF_SCOPES, version: 1, createdAt: iso(-30 * DAY)}];
+        case 'branches': return coll('branches');
+        case 'members': return [
+          ...coll('team').map(m => ({_id: m._id, roles: ['driver'], status: m.status,
+            branch: m.branch, version: m.version, createdAt: iso(-30 * DAY)})),
+          {_id: '65f000000000000000001213', roles: ['dispatcher'], status: 'active',
+           branch: BRANCH_ID, version: 1, createdAt: iso(-20 * DAY)}];
+        case 'notices': return coll('notifications');
+        case 'documents': return coll('docReviews');
+        case 'duplicates': return [];
+        case 'health': return [{_id: 'demo-api', status: 'ok', demo: true, createdAt: iso(0)}];
+        case 'reconcile': return [{_id: '65f000000000000000001257', state: 'completed',
+          booking: BOOKING_ID, amountPaise: 4500, createdAt: iso(-3 * DAY)}];
+        default: return [];
+      }
+    };
+    if (method === 'GET' && seg.length === 1) {
+      if (seg[0] === 'overview') {
+        const group = rows => rows;
+        return send(200, {demo: true, metrics: [
+          group([{_id: 'customer', total: 1}, {_id: 'partner', total: 1},
+            {_id: 'driver', total: 1}, {_id: 'admin', total: 1}]),
+          group([{_id: 'active', total: coll('fleet').length}]),
+          group([{_id: 'confirmed', total: state.bookings.length}]),
+          group([{_id: 'commission', total: 1500}, {_id: 'earnings', total: 28500}]),
+          group([{_id: 'open', total: coll('cases').filter(c => c.status !== 'resolved').length}]),
+          group([{_id: 'queued', total: 1}]),
+          group([{_id: 'published', total: 0}]),
+          group([{_id: 'approved', total: coll('fleet').length}]),
+          group([{_id: 'settlement_due', total: 4500}]),
+        ]});
+      }
+      let rows = adminRows(seg[0]);
+      if (query.id) rows = rows.filter(r => rowId(r) === query.id);
+      if (query.state) rows = rows.filter(r => (r.state || r.status) === query.state);
+      if (query.partner) rows = rows.filter(r => r.partner === query.partner);
+      if (query.related) rows = rows.filter(r =>
+        r.booking === query.related || r.resourceId === query.related);
+      if (query.search) rows = rows.filter(r =>
+        JSON.stringify(r).toLowerCase().includes(String(query.search).toLowerCase()));
+      if (seg[0] === 'ledger' && query.csv) return sendCsv(rows, 'demo-ledger.csv');
+      return send(200, pageOf(rows));
+    }
+    if (method === 'POST') {
+      // Row actions: /control/<name>/<id>[/decision], staff, exceptions, reconcile.
+      const collFor = {fleet: 'fleet', branches: 'branches', members: 'team',
+        documents: 'docReviews', support: 'cases', safety: 'cases'};
+      if (seg[0] === 'exceptions') {
+        return send(200, {ok: true, demo: true, action: body.action}, [stateCookie()]);
+      }
+      if (seg[0] === 'staff' && seg[1]) {
+        return send(200, {ok: true, demo: true, user: seg[1], scopes: body.scopes || []},
+          [stateCookie()]);
+      }
+      if (seg[0] === 'reconcile' && seg[1]) {
+        return send(200, {ok: true, demo: true, id: seg[1]}, [stateCookie()]);
+      }
+      const name = collFor[seg[0]];
+      if (name && seg[1]) {
+        const patch = {...body};
+        delete patch.reason;
+        if (body.action && seg[2] === 'decision') patch.status = body.action;
+        if (seg[0] === 'branches' && body.branchCode) patch.name = body.branchCode;
+        delete patch.action;
+        const row = patchRow(name, seg[1], patch);
+        return send(200, {...row, ok: true, demo: true}, [stateCookie()]);
+      }
+      return send(200, {ok: true, demo: true}, [stateCookie()]);
+    }
+    return send(404, {code: 'NOT_FOUND'});
+  }
+
+  // ---- booking flow --------------------------------------------------------
+  if (path === '/quotes' && method === 'POST') {
+    if (!needUser()) return;
+    const vehicle = VEHICLES.find(v => v._id === body.vehicleId) || VEHICLES[0];
+    const journey = normalizeJourney({...body, pickupAt: body.pickupAt || iso(3600000)});
+    delete journey.vehicleId;
+    const p = price(vehicle, journey);
+    const quote = {id: oid(randomUUID()), journey, vehicleId: vehicle._id, totalPaise: p.totalPaise,
+      breakdown: p.breakdown, legs: p.legs, meters: p.meters, seconds: p.seconds,
+      demo: true, fareLabel: p.fareLabel, fareBasis: p.fareBasis,
+      fromLocation: journey.fromLocation, toLocation: journey.toLocation,
+      cashEnabled: true, confirmation: 'instant',
+      expiresAt: iso(900000),
+      cancellation: [{minSec: 0, feePaise: 10000}, {minSec: 21600, feePaise: 0}]};
+    state.quotes[quote.id] = quote;
+    return send(200, quote, [stateCookie()]);
+  }
+  if (path === '/holds' && method === 'POST') {
+    if (!needUser()) return;
+    const hold = {id: oid(randomUUID()), quoteId: body.quoteId, expiresAt: iso(600000)};
+    state.holds[hold.id] = hold;
+    return send(200, hold, [stateCookie()]);
+  }
+  if (path === '/bookings' && method === 'POST') {
+    if (!needUser()) return;
+    const hold = state.holds[body.holdId];
+    const quote = hold && state.quotes[hold.quoteId];
+    if (!quote) return send(409, {code: 'HOLD_EXPIRED'});
+    const vehicle = VEHICLES.find(v => v._id === quote.vehicleId) || VEHICLES[0];
+    const booking = {...seedBooking(), id: oid(randomUUID()),
+      bookingNumber: 'DEMO-' + String(state.bookings.length + 1).padStart(4, '0'),
+      pickupAt: quote.journey.pickupAt, duePaise: quote.totalPaise,
+      pickup: quote.journey.fromLabel, drop: quote.journey.toLabel,
+      pickupLabel: quote.journey.fromLabel, dropLabel: quote.journey.toLabel,
+      fromLocation: quote.journey.fromLocation, toLocation: quote.journey.toLocation,
+      vehicle: vehicle._id, bookedVehicle: {vehicleName: vehicle.vehicleName}, quote};
+    booking._id = booking.id;
+    state.bookings.unshift(booking);
+    return send(200, booking, [stateCookie()]);
+  }
+  if (path === '/bookings' && method === 'GET') {
+    if (!needUser()) return;
+    const states = String(query.state || '').split(',').filter(Boolean);
+    const items = state.bookings.filter(b => !states.length || states.includes(b.state));
+    return send(200, {items, nextCursor: null});
+  }
+  const bookingMatch = path.match(/^\/bookings\/([a-f0-9]{24})(\/.*)?$/);
+  if (bookingMatch) {
+    if (!needUser()) return;
+    const booking = state.bookings.find(b => b.id === bookingMatch[1]);
+    if (!booking) return send(404, {code: 'NOT_FOUND'});
+    const sub = bookingMatch[2] || '';
+    if (method === 'GET' && !sub) {
+      // Driver view of a confirmed demo booking reads as assigned so the
+      // trip controls (arrive -> PIN -> drop -> cash -> complete) render.
+      if (user.role === 'driver' && booking.state === 'confirmed') {
+        return send(200, {...booking, state: 'assigned'});
+      }
+      return send(200, booking);
+    }
+    if (sub === '/cancellation-preview') return send(200, {feePaise: 0, refundPaise: booking.onlinePaidPaise || 0, version: booking.version});
+    if (sub === '/cancellation-review' && method === 'POST') {
+      const existing = coll('cancelReviews').find(r =>
+        r.booking === booking.id && r.kind === (body.kind || 'no_show'));
+      if (existing) return send(200, {id: existing._id, status: existing.status, replayed: true});
+      const row = addRow('cancelReviews', {booking: booking.id, customer: CUSTOMER_ID,
+        partner: booking.partner, kind: body.kind || 'no_show', status: 'pending',
+        feePaise: 0, documentedArrival: !!body.documentedArrival,
+        arrivedAt: body.arrivedAt || null, contactAttempted: !!body.contactAttempted,
+        validReason: !!body.validReason, exemption: body.exemption || null,
+        requestedBy: user.id, decidedBy: null, decisionReason: null,
+        history: [{status: 'pending', actor: user.id, reason: body.reason || '', at: iso(0)}]});
+      return send(200, {id: row._id, status: row.status, demo: true}, [stateCookie()]);
+    }
+    if (method === 'POST') {
+      const key = sub.slice(1);
+      if (key === 'start' && String(body.pin || '') !== String(booking.pin || '1234')) {
+        return send(200, {denied: true, demo: true});
+      }
+      const transitions = {
+        accept: () => { booking.state = 'confirmed'; },
+        reject: () => { booking.state = 'cancelled'; },
+        assign: () => { booking.state = 'assigned';
+          booking.assignmentState = 'accepted';
+          if (body.driverId) booking.driverId = body.driverId; },
+        replacements: () => { booking.proposal = {reason: body.reason || 'Demo replacement',
+          deltaPaise: 0, vehicleId: body.vehicleId}; },
+        changes: () => { if (body.pickupAt) { booking.pickupAt = body.pickupAt;
+          booking.quote.journey.pickupAt = body.pickupAt; } },
+        cancel: () => { booking.state = 'cancelled'; },
+        'driver-accept': () => { booking.state = 'assigned'; booking.assignmentState = 'accepted'; },
+        'driver-decline': () => { booking.assignmentState = 'declined'; },
+        arrive: () => { booking.state = 'arrived'; booking.arrivedAt = iso(0); },
+        start: () => { booking.state = 'in_progress'; },
+        drop: () => { booking.state = 'dropped'; },
+        cash: () => { booking.reportedCash = Number(body.amountPaise || 0);
+          booking.collectedPaise = booking.reportedCash; },
+        complete: () => { booking.state = 'completed'; booking.completedAt = iso(0); },
+      };
+      if (transitions[key]) transitions[key]();
+      booking.version = (booking.version || 1) + 1;
+      booking.events.push({sequence: booking.events.length + 1,
+        type: 'booking_' + key.replaceAll('-', '_'), createdAt: iso(0)});
+      return send(200, booking, [stateCookie()]);
+    }
+    return send(200, booking, [stateCookie()]);
+  }
+  if (path.startsWith('/me/holds/')) return send(404, {code: 'NOT_FOUND'});
+
+  // ---- demo payments -------------------------------------------------------
+  if (path === '/payments/config') return send(200, {mode: 'demo', configured: true,
+    label: 'Demo payment — no real money'});
+  const payMatch = path.match(/^\/payments\/bookings\/([a-f0-9]{24})(\/order|\/refund)?$/);
+  if (payMatch) {
+    if (!needUser()) return;
+    const booking = state.bookings.find(b => b.id === payMatch[1]);
+    if (!booking) return send(404, {code: 'NOT_FOUND'});
+    const advancePaise = Math.round(booking.duePaise * 0.2);
+    const attempts = state.payments.filter(p => p.bookingId === booking.id);
+    if (method === 'GET') return send(200, {duePaise: booking.duePaise, advancePaise,
+      balancePaise: booking.duePaise - advancePaise, onlinePaidPaise: booking.onlinePaidPaise || 0,
+      advancePaidPaise: booking.advancePaidPaise || 0, attempts});
+    if (payMatch[2] === '/order') {
+      const kind = body.kind === 'balance' ? 'balance' : 'advance';
+      if (kind === 'advance' && booking.advancePaidPaise) {
+        return send(200, {alreadyPaid: true, attempt: attempts.find(a => a.kind === 'advance' && a.status === 'paid')});
+      }
+      const attempt = {id: oid(randomUUID()), bookingId: booking.id, kind,
+        amountPaise: kind === 'advance' ? advancePaise : booking.duePaise - (booking.onlinePaidPaise || 0),
+        status: 'created', demo: true, orderId: 'demo_order_' + randomUUID().slice(0, 12)};
+      state.payments.push(attempt);
+      return send(200, {attempt}, [stateCookie()]);
+    }
+    if (payMatch[2] === '/refund') {
+      const paid = attempts.filter(a => a.status === 'paid').at(-1);
+      if (paid) { paid.status = 'refund_initiated'; paid.refundId = 'demo_rfnd_' + randomUUID().slice(0, 12); }
+      return send(200, {ok: true, demo: true}, [stateCookie()]);
+    }
+  }
+  if (path === '/payments/demo/complete' && method === 'POST') {
+    if (!needUser()) return;
+    const attempt = state.payments.find(p => p.orderId === body.orderId);
+    if (!attempt) return send(404, {code: 'NOT_FOUND'});
+    attempt.status = body.outcome === 'success' ? 'paid' : body.outcome === 'failure' ? 'failed' : 'cancelled';
+    if (attempt.status === 'paid') {
+      const booking = state.bookings.find(b => b.id === attempt.bookingId);
+      if (booking) {
+        booking.onlinePaidPaise = (booking.onlinePaidPaise || 0) + attempt.amountPaise;
+        if (attempt.kind === 'advance') booking.advancePaidPaise = attempt.amountPaise;
+        booking.paymentStatus = booking.onlinePaidPaise >= booking.duePaise ? 'paid' : 'advance_paid';
+        booking.events.push({sequence: booking.events.length + 1, type: 'demo_payment_paid', createdAt: iso(0)});
+      }
+    }
+    return send(200, {attempt}, [stateCookie()]);
+  }
+
+  // ---- misc customer surfaces (honest empty demo states) -------------------
+  if (path === '/me/preferences') return send(200, method === 'POST' ? {ok: true} : {inApp: true, promotions: false});
+  if (path === '/me/saved') {
+    if (method === 'POST') {
+      const same = x => x.kind === body.kind && (body.target ? x.target === body.target : JSON.stringify(x.places) === JSON.stringify(body.places));
+      state.saved = state.saved.filter(x => x._id !== body.itemId && !same(x));
+      state.saved.unshift({_id: body.itemId || oid(randomUUID()), kind: body.kind, target: body.target, places: body.places,
+        label: String(body.label || body.kind || '').slice(0, 60)});
+      state.saved = state.saved.slice(0, 12);
+      return send(200, {ok: true}, [stateCookie()]);
+    }
+    const rows = state.saved.map(x => ({...x, item: x.target ? discover(x.kind, x.target) : undefined}));
+    return send(200, {rows, more: false, items: rows, saved: rows, places: [], favourites: []});
+  }
+  if (/^\/me\/saved\/.+\/remove$/.test(path)) {
+    state.saved = state.saved.filter(s => !path.includes(s._id));
+    return send(200, {ok: true}, [stateCookie()]);
+  }
+  // Same response shapes as server/v2/customer.js.
+  if (path === '/me/records') {
+    const rows = state.bookings.filter(b => (!query.state || b.state === query.state) &&
+      (!query.search || b.bookingNumber.startsWith(String(query.search).toUpperCase())));
+    return send(200, {rows, more: false, items: rows, nextCursor: null});
+  }
+  const tripMatch = path.match(/^\/me\/trips\/([a-f0-9]{24})(\/record)?$/);
+  if (tripMatch && method === 'GET') {
+    if (!needUser()) return;
+    const b = state.bookings.find(x => x.id === tripMatch[1]);
+    if (!b) return send(404, {code: 'NOT_FOUND'});
+    if (tripMatch[2]) return send(200, {document: 'Demo booking summary. Not a tax invoice or payment receipt.',
+      booking: b.bookingNumber, status: b.state, currency: 'INR', journey: b.quote.journey, duePaise: b.duePaise});
+    return send(200, {share: null, review: null, passenger: null, cases: [], casesMore: false, editSeconds: 0, demo: true});
+  }
+  const found = path.match(/^\/discover\/(vehicle|operator)\/([a-f0-9]{24})$/);
+  if (found) {
+    const item = discover(found[1], found[2]);
+    if (!item) return send(404, {code: 'NOT_FOUND'});
+    return send(200, {...item, rating: null, reviews: [], more: false, demo: true,
+      fleet: found[1] === 'operator' ? VEHICLES.map(({_id, vehicleName, categoryKey}) => ({_id, vehicleName, categoryKey})) : [], fleetMore: false});
+  }
+  if (path.startsWith('/commands/')) return send(404, {code: 'NOT_FOUND'});
+  if (method === 'GET') return send(200, {items: [], rows: [], nextCursor: null, demo: true});
+  return send(200, {ok: true, demo: true});
+}

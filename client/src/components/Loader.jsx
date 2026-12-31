@@ -1,3 +1,3 @@
 export default function Loader({ label = 'Loading...' }) {
-  return <div className="text-center py-5" aria-live="polite">{label}</div>;
+  return <div role="status" aria-live="polite" aria-busy="true" style={{ padding: 36, textAlign: 'center' }}>{label}</div>;
 }

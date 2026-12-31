@@ -1,135 +1,31 @@
-const crypto = require("crypto");
-const bcrypt = require("bcryptjs");
-const User = require("../models/User");
-const { sendPasswordResetEmail } = require("../services/emailService");
+const bcrypt = require('bcryptjs');
+const User = require('../models/User');
+const { sendPasswordResetEmail } = require('../services/emailService');
+const providers = require('../services/providers');
+const { validatePassword } = require('./authController');
+const { digest,secret,fail } = require('../v2/core');
 
-const forgotPassword = async (req, res) => {
-    try {
-        const { email } = req.body;
-
-        if (!email) {
-            return res.status(400).json({
-                message: "Email is required"
-            });
-        }
-
-        const user = await User.findOne({
-            email: email.toLowerCase()
-        });
-
-        // Don't reveal whether the email exists
-        if (!user) {
-            return res.status(200).json({
-                message:
-                    "If an account exists for this email, a password reset link has been sent."
-            });
-        }
-
-        // Generate secure random token
-        const resetToken = crypto.randomBytes(32).toString("hex");
-
-        // Store hashed token in database
-        const hashedToken = crypto
-            .createHash("sha256")
-            .update(resetToken)
-            .digest("hex");
-
-        // Token valid for 15 minutes
-        user.resetPasswordToken = hashedToken;
-        user.resetPasswordExpires =
-            new Date(Date.now() + 15 * 60 * 1000);
-
-        await user.save();
-
-        const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-        const resetLink = `${clientUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
-
-        const mailResult = await sendPasswordResetEmail({
-            to: user.email,
-            resetUrl: resetLink
-        });
-
-        if (!mailResult.sent && process.env.NODE_ENV !== "production") {
-            console.log("Development password reset link:", resetLink);
-        }
-
-        return res.status(200).json({
-            message: "If an account exists for this email, a password reset link has been sent.",
-            ...(process.env.NODE_ENV !== "production" && !mailResult.sent
-                ? { developmentResetUrl: resetLink }
-                : {})
-        });
-
-    } catch (error) {
-        console.error("Forgot password error:", error.message);
-
-        res.status(500).json({
-            message: "Server error"
-        });
-    }
-};
-
-const resetPassword = async (req, res) => {
-    try {
-        const { token, password } = req.body;
-
-        if (!token || !password) {
-            return res.status(400).json({
-                message: "Reset token and new password are required"
-            });
-        }
-
-        if (password.length < 8) {
-            return res.status(400).json({
-                message: "Password must be at least 8 characters"
-            });
-        }
-
-        // Hash the token received from the reset link
-        const hashedToken = crypto
-            .createHash("sha256")
-            .update(token)
-            .digest("hex");
-
-        // Find user with valid, non-expired token
-        const user = await User.findOne({
-            resetPasswordToken: hashedToken,
-            resetPasswordExpires: {
-                $gt: new Date()
-            }
-        });
-
-        if (!user) {
-            return res.status(400).json({
-                message: "Reset link is invalid or has expired"
-            });
-        }
-
-        // Hash the new password
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        user.password = hashedPassword;
-
-        // Invalidate reset token
-        user.resetPasswordToken = null;
-        user.resetPasswordExpires = null;
-
-        await user.save();
-
-        res.status(200).json({
-            message: "Password reset successfully"
-        });
-
-    } catch (error) {
-        console.error("Reset password error:", error.message);
-
-        res.status(500).json({
-            message: "Server error"
-        });
-    }
-};
-
-module.exports = {
-    forgotPassword,
-    resetPassword
-};
+async function forgotPassword(req,res) {
+  const token = secret();
+  const user = await User.findOneAndUpdate({email:req.body.email.trim().toLowerCase(),authProvider:'local',accountStatus:'active'},
+    {$set:{resetPasswordToken:digest(token),resetPasswordExpires:new Date(Date.now()+900000)}});
+  if (user) {
+    const resetUrl = req.app.locals.settingsV2.origins[0]+'/reset-password';
+    // Provider boundary (A4): disabled outside test/live+allow, in which
+    // case sendPasswordResetEmail is never invoked.
+    providers.dispatch('mail-reset',()=>sendPasswordResetEmail({to:user.email,resetUrl,token}))
+      .then(r=>{if(r.status==='failed')console.warn('{"event":"reset.delivery.failed"}')});
+  }
+  res.json({message:'If eligible, you will receive a reset code by email.'});
+}
+async function resetPassword(req,res) {
+  const {token,password} = req.body;
+  validatePassword(password);
+  if (!/^[a-f0-9]{64}$/.test(token)) fail(400,'INVALID_RESET_CODE');
+  const hash = await bcrypt.hash(password,12);
+  const result = await User.updateOne({authProvider:'local',accountStatus:'active',resetPasswordToken:digest(token),
+    resetPasswordExpires:{$gt:new Date()}},{$set:{password:hash},$unset:{resetPasswordToken:1,resetPasswordExpires:1},$inc:{authVersion:1}});
+  if (!result.matchedCount) fail(400,'INVALID_RESET_CODE');
+  res.json({success:true,message:'Password reset successfully'});
+}
+module.exports = {forgotPassword,resetPassword};

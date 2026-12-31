@@ -1,0 +1,91 @@
+# TRIPZOVA — V2 cutover and rollback runbook (A2)
+
+Status: rehearsal/runbook only. Nothing in this document authorizes a
+production deploy, push, or configuration change; each step needs explicit
+owner approval at execution time. Payments stay disabled (`payments:false`)
+throughout; there is no specification PDF, so behaviour below is taken from
+the code and the Tranche 1 audit plan.
+
+## Invariants
+
+- **Never both writers.** The API runs in exactly one inventory mode:
+  `legacy` (default) or `v2` (`TRIPZOVA_INVENTORY=v2` plus a valid
+  `TRIPZOVA_POLICY_JSON`). In V2 mode every legacy mutating route returns
+  `409 USE_V2_INVENTORY` except the explicit allowlist: shared auth
+  (`/api/auth/*`, `/api/users/register`) and public contact intake
+  (`POST /api/contact`). Legacy reads remain available.
+- **Version negotiation.** `GET /api/v2/capabilities` returns
+  `{google, inventory, apiVersion:2, inventoryMode:'v2'|'legacy',
+  policyVersion, payments:false}`. The web client fail-closes with distinct
+  messages for unreachable service, API version mismatch, and legacy mode;
+  it never renders booking UI against a legacy or mismatched API.
+- **Policy publication.** Before the first published policy revision, sales
+  run under the env fallback policy (treated as version 0) and are fenced
+  against first publication on the same lock. Publishing invalidates
+  un-held quotes and un-booked holds (no grace period); confirmed bookings
+  keep their snapshot terms. A grace period is an owner policy decision,
+  not implemented.
+
+## Cutover order (coordinated switch)
+
+1. **Database first:** create/verify all required indexes (startup refuses
+   to run with missing indexes; never create production indexes implicitly
+   from the app). Verify replica-set/transaction health (`/api/v2/ready`).
+2. **API second:** deploy the API with `TRIPZOVA_INVENTORY=v2` and the
+   approved policy JSON. Verify `/api/v2/capabilities` reports
+   `inventoryMode:'v2'`, the expected `policyVersion`, `payments:false`.
+   Verify a legacy write (e.g. `POST /api/bookings`) returns 409 and the
+   allowlisted auth/contact writes still work.
+3. **Frontend last:** deploy the V2 client only after step 2 verifies. The
+   boot gate will refuse to render if the API is still legacy, so a
+   frontend-first deploy is a visible outage, not a silent mixed mode.
+4. **Smoke:** capabilities shape, sign-in, quote → hold → booking on a test
+   account, partner operations view, help case creation, legacy-write 409
+   spot checks, payments endpoints still 503.
+
+## Rollback order
+
+1. **Frontend first:** restore the previous frontend (or a maintenance page)
+   so no client is driving V2 writes.
+2. **API second:** only then switch the API back to legacy mode
+   (`TRIPZOVA_INVENTORY` unset/`legacy`). Legacy writers resume only after
+   the V2 frontend is gone.
+3. **Never** run the V2 frontend against a legacy API (boot gate blocks it)
+   and never enable legacy writes while V2 bookings are being taken (the
+   409 fence blocks it). Bookings created in V2 remain in the database;
+   rollback does not delete or rewrite them — reconcile manually before any
+   re-cutover.
+4. Re-verify capabilities (`inventoryMode:'legacy'`), legacy booking write
+   path, and auth/contact before declaring rollback complete.
+
+## Rehearsal
+
+Rehearse on fixture/disposable databases only (the existing test harness):
+legacy-mode boot of the new UI fails closed; V2-mode legacy writes all 409
+(table-driven test in `server/test/booking.test.js`); capabilities shape in
+both modes (`foundation.test.js` / `ops-safety.test.js`); after switching a
+fixture API to V2, no booking can be created through the legacy path, and
+vice versa after switching back.
+
+## Related Tranche 1 behaviour
+
+- **Support PIN rotation (C3):** staff with support scope + MFA can trigger
+  one rotation per booking from a linked, unresolved help case owned by the
+  customer, only after PIN attempts are exhausted and the 5-minute cooldown
+  has passed. The PIN is never shown to staff; the customer reads it from
+  their own session. The one-per-booking cap is a conservative mechanism —
+  **owner to set the real cap and identity-proofing procedure** before
+  production use.
+- **Help/safety cases (D4):** reports are not monitored emergency dispatch;
+  UI copy says so and directs immediate danger to local emergency services.
+  Escalation of unacknowledged high/urgent cases happens only when a
+  response target (`supportSec`) is configured in the published policy;
+  with no configured target, no SLA is claimed. Staffing/on-call ownership
+  is an owner decision.
+- **Sessions (B6):** refresh tokens are single-use with no grace window;
+  tabs coalesce refresh via Web Locks, and a losing tab clears all actor
+  state for a clean re-login.
+- **Return conflicts (C2):** a late drop that overlaps the next commitment
+  raises an operations exception case instead of silently overlapping.
+  Buffer/duty/backup-dispatch rules beyond existing policy fields are owner
+  decisions.

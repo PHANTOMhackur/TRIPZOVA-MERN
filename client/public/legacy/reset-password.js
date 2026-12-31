@@ -17,27 +17,6 @@ const message =
     document.getElementById("message");
 
 
-// Get token from URL
-const urlParams = new URLSearchParams(
-    window.location.search
-);
-
-const token = urlParams.get("token");
-
-
-// Check whether token exists
-if (!token) {
-
-    message.innerHTML = `
-        <div class="message-error">
-            This password reset link is invalid.
-        </div>
-    `;
-
-    resetPasswordForm.style.display = "none";
-}
-
-
 // Show / hide password
 togglePassword.addEventListener("click", () => {
 
@@ -112,7 +91,7 @@ resetPasswordForm.addEventListener(
                     },
 
                     body: JSON.stringify({
-                        token,
+                        token: document.getElementById("resetCode").value.trim(),
                         password
                     })
                 }
@@ -124,11 +103,7 @@ resetPasswordForm.addEventListener(
 
             if (!response.ok) {
 
-                message.innerHTML = `
-                    <div class="message-error">
-                        ${data.message}
-                    </div>
-                `;
+                message.className = "message-error"; message.textContent = data.message;
 
                 return;
             }
@@ -155,10 +130,7 @@ resetPasswordForm.addEventListener(
 
         } catch (error) {
 
-            console.error(
-                "Reset password error:",
-                error
-            );
+
 
             message.innerHTML = `
                 <div class="message-error">

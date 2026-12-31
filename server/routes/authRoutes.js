@@ -1,75 +1,19 @@
-const express = require("express");
-
-const {
-    loginUser,
-    googleAuth,
-    googleCallback,
-    createGoogleAccount,
-    verifyPhoneOTP,
-    loginWithPhoneOTP
-} = require("../controllers/authController");
-
-const router = express.Router();
-
-
-/* =========================================
-   EMAIL / PASSWORD LOGIN
-========================================= */
-
-router.post(
-    "/login",
-    loginUser
-);
-
-
-/* =========================================
-   PHONE OTP LOGIN
-========================================= */
-
-router.post(
-    "/phone-login",
-    loginWithPhoneOTP
-);
-
-
-/* =========================================
-   PHONE OTP ACCESS TOKEN VERIFICATION
-========================================= */
-
-router.post(
-    "/otp/verify",
-    verifyPhoneOTP
-);
-
-
-/* =========================================
-   GOOGLE LOGIN
-========================================= */
-
-router.get(
-    "/google",
-    googleAuth
-);
-
-
-/* =========================================
-   GOOGLE CALLBACK
-========================================= */
-
-router.get(
-    "/google/callback",
-    googleCallback
-);
-
-
-/* =========================================
-   CREATE GOOGLE ACCOUNT
-========================================= */
-
-router.post(
-    "/google/create",
-    createGoogleAccount
-);
-
-
+const router = require('express').Router();
+const { fields } = require('../v2/core');
+const auth = require('../controllers/authController');
+const session = require('../v2/session');
+const password = require('../controllers/passwordController');
+router.post('/login',fields('email password'),auth.loginUser);
+router.post('/phone-login',fields('phone msg91AccessToken'),auth.loginWithPhoneOTP);
+router.post('/otp/verify',fields('accessToken','phone'),auth.verifyPhoneOTP);
+router.get('/google',auth.googleAuth);
+router.get('/google/callback',auth.googleCallback);
+router.post('/google/finish',fields('proof'),auth.finish);
+router.post(['/google/create','/google/complete'],fields('phone msg91AccessToken','role city address'),(req,res)=>auth.register(req,res,true));
+router.post('/register',fields('firstName lastName email password phone msg91AccessToken','role city address'),(req,res)=>auth.register(req,res));
+router.post('/forgot-password',fields('email'),password.forgotPassword);
+router.post('/reset-password',fields('token password'),password.resetPassword);
+router.post('/refresh',session.refresh);
+router.post('/logout',session.logout);
+router.get('/me',session.authenticate,(req,res)=>res.json({success:true,user:session.publicUser(req.user)}));
 module.exports = router;

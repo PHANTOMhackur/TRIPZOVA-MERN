@@ -1,0 +1,214 @@
+/* TRIPZOVA experience layer: the last stylesheet loaded, so it is the place
+   for composition, depth and motion. Colours come from brand.css tokens. */
+.tz{--lift:0 1px 2px #17203308,0 18px 44px -22px #17203340;--mint-wash:#e9f7f4;--spring:cubic-bezier(.2,.8,.2,1)}
+.tz .primary{background:var(--action);box-shadow:0 10px 24px -12px #076d6599}
+.tz .primary:hover:not(:disabled){background:#065a53}
+.tz button:active:not(:disabled),.tz .primary:active:not(:disabled){transform:scale(.98)}
+.tz .tz-logo-word-mint{color:#67e5d5}
+.tz footer{background:var(--navy)}
+.tz .dark{background:var(--navy)}
+
+/* ---------- Hero ---------- */
+.tz main:has(.hero){overflow-x:clip}
+.tz .hero{position:relative;min-height:clamp(500px,43vw,660px);padding-top:clamp(56px,5.6vw,104px);padding-bottom:170px;overflow:clip;
+  background:radial-gradient(60% 90% at 78% 38%,#fff 0,#fff0 70%),linear-gradient(112deg,#f6f9f8 20%,#e2f4f0 62%,#cfeae5)}
+.tz .hero::before{content:"";position:absolute;inset:0;opacity:.5;pointer-events:none;
+  background:repeating-radial-gradient(circle at 82% 118%,#39b9ad26 0 1px,#0000 1px 46px);mask-image:linear-gradient(90deg,#0000 25%,#000 70%)}
+.tz .hero-copy{position:relative;z-index:1;pointer-events:none}
+.tz .hero h1{font-size:clamp(46px,5.1vw,82px);letter-spacing:-.045em;line-height:1.02;margin:18px 0 20px}
+.tz .hero em{box-shadow:none;color:var(--action);display:inline-block;position:relative}
+.tz .hero em::after{content:"";position:absolute;left:0;right:.1em;bottom:-.13em;height:.07em;border-radius:9px;background:linear-gradient(90deg,var(--brand),#f5a623);transform-origin:left}
+.tz .hero p{max-width:430px;font-size:clamp(16px,1.2vw,19px)}
+.tz .panel{margin-top:-128px;z-index:2;border-color:#fff;box-shadow:0 2px 4px #1720330a,0 34px 70px -34px #17203359}
+.tz .tabs .selected,.tz .tabs a[aria-current="page"]{border-color:var(--action)}
+.tz .dock a[aria-current="page"]{box-shadow:inset 0 3px 0 var(--action)}
+.tz .swap:hover{transform:translate(-50%,-50%) rotate(180deg)}
+.tz .panel .primary:disabled{background:#d9e6e4;color:#4b5b66;box-shadow:none;opacity:1}
+
+/* ---------- Services ---------- */
+.tz .services{padding-top:clamp(56px,6vw,92px)}
+.tz .services h2,.tz .destinations h2,.tz .journey-steps h2,.tz .faq h2,.tz .partner-band h2{font-size:clamp(26px,2.7vw,40px);letter-spacing:-.035em}
+.tz .service-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px;border-top:1px solid var(--stroke)}
+.tz .service{display:grid;grid-template-rows:auto auto 1fr;gap:8px;align-items:start;align-content:start;position:relative;padding:28px 26px 30px 0;color:var(--navy);font-weight:400;text-decoration:none!important;isolation:isolate}
+.tz .service+.service{padding-left:26px;border-left:1px solid var(--stroke)}
+.tz .service b{font-size:19px;letter-spacing:-.02em}
+.tz .service>span:not(.service-icon){color:var(--subtle);font-size:15px;line-height:1.55}
+.tz .service-icon{width:52px;height:52px;display:grid;place-items:center;border-radius:16px;background:var(--mint-wash);color:var(--action);margin-bottom:14px;transition:transform .45s var(--spring),background .3s,color .3s;transform-style:preserve-3d}
+.tz .service-go{position:absolute;right:22px;top:42px;color:var(--action);opacity:0;transform:translate(-8px,8px);transition:.3s var(--spring)}
+.tz .service:is(:hover,:focus-visible) .service-icon{background:var(--action);color:#fff;transform:perspective(300px) rotateY(-18deg) rotateX(12deg) translateY(-3px)}
+.tz .service:is(:hover,:focus-visible) .service-go{opacity:1;transform:none}
+
+/* ---------- Destinations: one lead photo, three supporting ---------- */
+.tz .destinations{padding:clamp(56px,6vw,92px) 0}
+.tz .photos{grid-template-columns:1.55fr 1fr 1fr;grid-template-rows:repeat(2,minmax(210px,17vw));gap:16px;perspective:1400px}
+.tz .photos button{position:relative;border:0;border-radius:22px;padding:0;background:var(--navy);transform-style:preserve-3d;transition:transform .5s var(--spring),box-shadow .5s}
+.tz .photos button:first-child{grid-row:1/-1}
+.tz .photos button:nth-child(2){grid-column:2/-1}
+.tz .photos img,.tz .photos button:first-child img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;transition:transform .9s var(--spring)}
+.tz .photos .line{position:absolute;inset:auto 0 0;padding:70px 22px 20px;color:#fff;background:linear-gradient(#0000,#0f1626d9);align-items:flex-end;flex-wrap:nowrap}
+.tz .photos .line b{display:block;font-size:20px;letter-spacing:-.02em}
+.tz .photos button:first-child .line b{font-size:30px}
+.tz .photos .line small{color:#e6efee;font-weight:500}
+@media(hover:hover){.tz .photos button:hover{transform:rotateX(2.5deg) rotateY(-2.5deg) translateY(-4px);box-shadow:0 30px 50px -28px #172033a6}.tz .photos button:hover img{transform:scale(1.06)}}
+
+/* ---------- Steps: a road joins them ---------- */
+.tz .journey-steps{background:#fff;border-block:1px solid var(--stroke);padding:clamp(56px,6vw,92px) 0}
+.tz .journey-steps ol{list-style:none;padding:0;margin:44px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;position:relative}
+.tz .journey-steps ol::before{content:"";position:absolute;left:0;right:0;top:19px;height:8px;border-radius:9px;background:var(--navy)}
+.tz .journey-steps ol::after{content:"";position:absolute;left:0;right:0;top:22px;height:2px;background:repeating-linear-gradient(90deg,#fff 0 14px,#0000 14px 30px)}
+.tz .journey-steps li{position:relative;z-index:1;display:grid;gap:8px;align-content:start}
+.tz .step-dot{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--action);color:#fff;font-weight:800;box-shadow:0 0 0 7px #fff;margin-bottom:12px}
+.tz .journey-steps b{font-size:19px;letter-spacing:-.02em;color:var(--navy)}
+.tz .journey-steps p{max-width:34ch}
+.tz .trust{background:var(--mint-wash)}
+
+/* ---------- FAQ and partner band ---------- */
+.tz .faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:clamp(24px,6vw,96px);padding-block:clamp(56px,6vw,92px)}
+.tz .faq details{padding:6px 0;border-color:var(--stroke)}
+.tz .faq summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:58px;font-size:17px;color:var(--navy);font-weight:700}
+.tz .faq summary::-webkit-details-marker{display:none}
+.tz .faq summary::after{content:"";flex:none;width:12px;height:12px;border:solid var(--action);border-width:0 2.5px 2.5px 0;rotate:45deg;translate:0 -3px;transition:rotate .3s var(--spring),translate .3s}
+.tz .faq details[open] summary::after{rotate:225deg;translate:0 3px}
+.tz .faq details p{padding:0 40px 18px 0;max-width:62ch}
+.tz .partner-band{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;margin-bottom:clamp(56px,6vw,92px);padding:clamp(28px,4vw,56px);border-radius:28px;color:#fff;background:radial-gradient(70% 160% at 100% 0,#0f8f83,#0000 70%),var(--navy)}
+.tz .partner-band p{color:#d5e6e4;margin-top:8px;max-width:52ch}
+.tz .partner-band .primary{background:#fff;color:var(--action);box-shadow:none;padding-inline:26px}
+.tz .partner-band .primary:hover{background:#e9f7f4}
+
+/* ---------- Ride results ---------- */
+body .tz .ride-option{padding:0 0 10px;overflow:hidden;border-color:var(--stroke);transition:box-shadow .35s,border-color .35s}
+body .tz .ride-option:last-child{border:1px solid var(--stroke)}
+.tz .ride-option>:not(.offer){margin-inline:20px}
+.tz .ride-option .offer{display:grid;grid-template-columns:clamp(150px,34%,230px) minmax(0,1fr) auto;gap:20px;padding:0 20px 0 0;align-items:stretch;border-radius:0;background:#fff}
+body .tz .ride-option .ride-photo{width:100%;height:100%;min-height:168px;aspect-ratio:auto;border-radius:0;object-fit:cover;transition:transform .7s var(--spring)}
+.tz .ride-blank{display:grid;place-items:center;align-content:center;gap:6px;color:var(--action);background:radial-gradient(circle at 50% 120%,#39b9ad40,#0000 62%),var(--mint-wash)}
+.tz .ride-option .ride-blank svg{background:none;width:52px;height:52px;padding:0;margin:0;transition:transform .5s var(--spring)}
+.tz .ride-blank small{font-weight:600}
+.tz .ride-info{padding:20px 0;display:grid;gap:5px;align-content:center}
+.tz .ride-info b{font-size:20px;letter-spacing:-.02em}
+.tz .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tz .chips i{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:13px;font-weight:600;padding:4px 10px;border-radius:8px;background:var(--canvas);color:var(--body)}
+.tz .offer .chips svg{background:none;padding:0;width:14px;height:14px;margin:0}
+.tz .offer .ride-price{display:grid;justify-items:end;align-content:center;gap:2px;padding:20px 0}
+.tz .offer .ride-price strong{font-size:25px;letter-spacing:-.03em;color:var(--navy)}
+.tz .ride-cta{margin-top:10px;padding:10px 22px;border-radius:12px;background:var(--action);color:#fff;font-weight:700;transition:background .2s}
+.tz .offer:hover .ride-cta{background:#065a53}
+@media(hover:hover){.tz .ride-option:hover{border-color:#9fd6cf;box-shadow:var(--lift)}.tz .offer:hover img.ride-photo{transform:scale(1.05)}.tz .offer:hover .ride-blank svg{transform:translateX(10px)}}
+
+/* ---------- Dashboards ---------- */
+.tz.dash .dash-brand{gap:8px;padding:16px 16px 12px}
+.tz.dash .dash-brand .brand{flex:0 1 auto;padding:0;background:none;border:0;min-height:40px}
+.tz.dash .dash-brand .tz-logo-word{font-size:17px}
+.tz.dash .dash-brand .tz-logo-mark{width:32px;height:32px}
+.tz.dash .dash-role-chip{flex:none;font-size:10.5px;padding:4px 8px}
+.tz.dash .dash-user-meta small{letter-spacing:0;margin:0;padding:0;font-weight:500;color:var(--subtle)}
+.tz.dash .dash-link{color:var(--body)}
+.tz.dash .dash-link:hover svg{transform:translateX(2px)}
+.tz.dash .dash-link svg{transition:transform .25s var(--spring),color .16s}
+.tz.dash .dash-content>form.tools:first-child{padding:12px 16px;margin:0 0 10px;border-radius:14px;box-shadow:none;background:var(--mint-wash);border-color:#c9e8e3}
+.tz.dash .dash-content>form.tools:first-child>label{flex:0 1 260px}
+.tz.dash .dash-content>form.tools:first-child input{min-height:44px;background:#fff}
+.tz.dash .dash-content h1{margin-block:22px 16px}
+.tz.dash .metrics .box{position:relative;overflow:hidden}
+.tz.dash .metrics .box>svg{width:36px;height:36px;padding:9px;border-radius:11px;background:var(--mint-wash);color:var(--action)}
+.tz.dash .metrics h2{font-variant-numeric:tabular-nums}
+.tz.dash .scroll td{font-variant-numeric:tabular-nums}
+.tz .id-chip{font:600 12.5px/1 ui-monospace,SFMono-Regular,Consolas,monospace;padding:6px 8px;min-height:30px;border:1px solid var(--stroke)!important;border-radius:8px;background:var(--canvas);color:var(--body);white-space:nowrap}
+.tz .id-chip.done{background:var(--mint-wash);color:var(--action)}
+.tz .state-chip{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#eef1f4;color:var(--body)}
+.tz .state-chip:is([data-s=confirmed],[data-s=approved],[data-s=active],[data-s=completed],[data-s=available],[data-s=paid],[data-s=resolved]){background:#dff5ef;color:#065a53}
+.tz .state-chip:is([data-s=pending],[data-s=requested],[data-s=open],[data-s=queued],[data-s=assigned],[data-s=arrived],[data-s=in_progress],[data-s=partially_paid]){background:#fef3dc;color:#7a4a00}
+.tz .state-chip:is([data-s=cancelled],[data-s=rejected],[data-s=blocked],[data-s=suspended],[data-s=dead],[data-s=expired],[data-s=revoked]){background:#fde8e8;color:#9b1c1c}
+/* customer.css hides table heads and stacks rows on phones; dashboards keep a
+   real, scrollable table instead so every value stays under its heading. */
+@media(max-width:680px){.tz.dash table{display:table}.tz.dash thead{display:table-header-group}.tz.dash tbody{display:table-row-group}.tz.dash tr{display:table-row}.tz.dash :is(td,th){display:table-cell;width:auto}}
+
+/* ---------- Chat ---------- */
+.tz .bubble,body .tz.dash .bubble{background:var(--action);color:#fff;transition:transform .3s var(--spring),box-shadow .3s}
+.tz .bubble:hover{transform:translateY(-3px) scale(1.05);background:#065a53!important}
+.tz .conversation>button{justify-content:flex-start;text-align:left}
+
+/* ---------- Tablet / phone ---------- */
+@media(max-width:1050px){
+.tz .hero{min-height:470px;padding-top:44px;padding-bottom:150px}
+.tz .hero h1{font-size:clamp(42px,6.8vw,64px)}
+.tz .hero p{max-width:300px}
+.tz .service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tz .service:nth-child(odd){padding-left:0;border-left:0}
+.tz .service:nth-child(n+3){border-top:1px solid var(--stroke)}
+.tz .photos{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:300px 200px}
+.tz .photos button:first-child{grid-row:auto;grid-column:1/-1}
+.tz .photos button:nth-child(2){grid-column:auto}
+.tz .photos{grid-template-rows:280px 200px 200px}
+.tz .photos button:nth-child(4){grid-column:1/-1}
+.tz .swap:hover{transform:none}
+}
+@media(max-width:680px){
+.tz .hero{min-height:0;padding-top:26px;padding-bottom:calc(76vw + 40px)}
+.tz .hero h1{font-size:clamp(40px,11.6vw,54px);margin:10px 0 10px}
+.tz .hero p{max-width:none;font-size:15px}
+.tz .panel{margin-top:-84px}
+.tz .searchbar .picker{grid-column:1/-1}
+.tz .searchbar .location-input{grid-column:1/-1}
+.tz .searchbar>.picker{grid-column:span 1}
+.tz .searchbar .primary{grid-column:1/-1}
+.tz .service-grid{grid-template-columns:minmax(0,1fr)}
+.tz .service,.tz .service+.service{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:16px;padding:18px 0;border-left:0;border-top:1px solid var(--stroke)}
+.tz .service:first-child{border-top:0}
+.tz .service-icon{grid-row:1/-1;margin:0}
+.tz .service-go{display:none}
+.tz .photos{grid-template-rows:230px 170px 170px;gap:10px}
+.tz .photos button{border-radius:16px}
+.tz .photos .line{padding:50px 14px 14px;font-size:14px}
+.tz .photos .line b{font-size:17px}.tz .photos button:first-child .line b{font-size:24px}
+.tz .journey-steps ol{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:28px}
+.tz .journey-steps ol::before{left:19px;right:auto;top:0;bottom:30px;width:8px;height:auto}
+.tz .journey-steps ol::after{left:22px;right:auto;top:0;bottom:30px;width:2px;height:auto;background:repeating-linear-gradient(#fff 0 14px,#0000 14px 30px)}
+.tz .journey-steps li{padding-left:70px;min-height:60px}
+.tz .step-dot{position:absolute;left:0;top:-4px;margin:0}
+.tz .faq{grid-template-columns:minmax(0,1fr)}
+.tz .partner-band{border-radius:20px}.tz .partner-band .primary{width:100%}
+body .tz .ride-option .offer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:0 16px 0 0}
+body .tz .ride-option .offer .ride-photo{grid-column:1/-1;min-height:0;height:150px;width:calc(100% + 16px);max-width:none}
+body .tz .ride-option .offer .ride-info{padding:16px 0 12px 16px}
+.tz .offer .ride-price{align-content:start;padding-top:16px}
+.tz .offer .ride-price strong{font-size:21px;text-align:right}
+.tz .ride-option>:not(.offer){margin-inline:16px}
+.tz .bubble{width:48px;height:48px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+
+/* ---------- Motion: only when welcome; content is visible without it ---------- */
+@media(prefers-reduced-motion:no-preference){
+.tz .hero-copy>*{animation:tz-rise .8s var(--spring) both}
+.tz .hero-copy h1{animation-delay:.07s}.tz .hero-copy p{animation-delay:.14s}
+.tz .hero em::after{animation:tz-draw .9s .55s var(--spring) both}
+.tz #customer-content main{animation:tz-page .35s ease-out}
+.tz.dash .dash-content>*{animation:tz-page .3s ease-out}
+.tz.dash .metrics>*{animation:tz-rise .5s var(--spring) both}
+.tz.dash .metrics>:nth-child(2){animation-delay:.04s}.tz.dash .metrics>:nth-child(3){animation-delay:.08s}.tz.dash .metrics>:nth-child(4){animation-delay:.12s}.tz.dash .metrics>:nth-child(n+5){animation-delay:.16s}
+.tz dialog[open]{animation:tz-pop .32s var(--spring) both}
+.tz dialog[open]::backdrop{animation:dash-fade .2s}
+.tz .conversation>*{animation:tz-rise .35s var(--spring) both}
+.tz .ride-option{animation:tz-rise .5s var(--spring) both}
+.tz .ride-option:nth-of-type(2){animation-delay:.06s}.tz .ride-option:nth-of-type(3){animation-delay:.12s}
+.tz details[open]>:not(summary){animation:tz-page .28s ease-out}
+/* Scroll-linked reveals, no script; unsupported browsers simply show content. */
+@supports(animation-timeline:view()){
+.tz :is(.service,.photos button,.journey-steps li,.faq details,.partner-band){animation:tz-reveal linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+.tz .journey-steps ol::after{animation:tz-road linear both;animation-timeline:view();animation-range:cover}
+.tz .destinations{animation:none}
+}}
+@keyframes tz-draw{from{transform:scaleX(0)}}
+@keyframes tz-page{from{opacity:0}}
+@keyframes tz-pop{from{opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes tz-reveal{from{opacity:.15;translate:0 36px}to{opacity:1;translate:0 0}}
+@keyframes tz-road{to{background-position:300px 0}}
+
+.tz :is(h1,h2,h3,p,b,strong,a,button){hyphens:manual}
+.tz.dash td :is(time,.money){white-space:nowrap}
+
+.tz .dark .primary:hover:not(:disabled){background:var(--mint-wash);color:var(--action)}
+.tz .workspace .box:has(>details:only-child){padding-block:8px}
+.tz .workspace .box>details:only-child{border:0;padding:0}
+@media(max-width:1050px){.tz aside .workspace-brand{display:none}}
+.tz.dash .dash-title{flex:1 1 auto}.tz.dash .dash-search-top{flex:0 1 340px}

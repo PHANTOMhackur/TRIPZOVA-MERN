@@ -22,6 +22,11 @@ function uploadBuffer(buffer, options) {
 }
 
 async function uploadVehicleImage(req, res) {
+  // Provider boundary (A4): upload requires an approved photo provider
+  // injected by the app AND a test/live environment; otherwise 503 as before.
+  const verdict = require('../services/providers').gate('upload', process.env,
+    { approvedPhotoProvider: req.app.locals.approvedPhotoProvider });
+  if (verdict.status !== 'enabled') return res.status(503).json({code:'UPLOAD_DISABLED'});
   try {
     if (req.user.role !== 'partner') {
       return res.status(403).json({
@@ -80,7 +85,7 @@ async function uploadVehicleImage(req, res) {
       format: result.format
     });
   } catch (error) {
-    console.error('Vehicle image upload error:', error);
+
 
     return res.status(500).json({
       success: false,

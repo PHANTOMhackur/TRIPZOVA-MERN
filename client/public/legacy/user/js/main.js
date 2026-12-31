@@ -227,6 +227,7 @@ if (logoutButton) {
         "click",
         () => {
 
+            fetch('/api/auth/logout', { method:'POST', keepalive:true }).catch(() => {});
             localStorage.removeItem(
                 "tripzovaToken"
             );

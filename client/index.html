@@ -1,9 +1,17 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <!-- CSP is enforced by response header in vercel.json / vercel.production.json
+         (same policy plus frame-ancestors 'none', which meta cannot express).
+         This meta copy is defence-in-depth for non-Vercel/local serving; keep
+         the two in parity (asserted in server/test/isolation.test.js). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://verify.msg91.com https://*.msg91.com https://checkout.razorpay.com https://maps.googleapis.com https://maps.gstatic.com https://places.googleapis.com; connect-src 'self' https://*.msg91.com https://api.razorpay.com https://checkout.razorpay.com https://nominatim.openstreetmap.org https://maps.googleapis.com https://maps.gstatic.com https://places.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https://res.cloudinary.com https://maps.googleapis.com https://maps.gstatic.com; frame-src https://*.msg91.com https://checkout.razorpay.com https://api.razorpay.com; object-src 'none'; base-uri 'none'; form-action 'self'">
+    <meta name="referrer" content="no-referrer">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#F6F9F8" />
+    <meta name="description" content="TRIPZOVA — chauffeur-driven rides across India. Search any city, area or address, compare local operators and book with the fare upfront." />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20role%3D%22img%22%20aria-label%3D%22TRIPZOVA%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22tile%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%22%20stop-color%3D%22%230B8F87%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2308756F%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2246%22%20height%3D%2246%22%20rx%3D%2213%22%20fill%3D%22url%28%23tile%29%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M13%2035c7.5%200%206-8.5%2011.5-8.5S30%2019%2034.5%2015.5%22%20fill%3D%22none%22%20stroke%3D%22%23FFFFFF%22%20stroke-width%3D%224.4%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M13%2035c7.5%200%206-8.5%2011.5-8.5S30%2019%2034.5%2015.5%22%20fill%3D%22none%22%20stroke%3D%22%2308756F%22%20stroke-width%3D%221.5%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%220.1%204.6%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2213%22%20cy%3D%2235%22%20r%3D%223.6%22%20fill%3D%22%23DDF3EE%22%20stroke%3D%22%2308756F%22%20stroke-width%3D%221.6%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M35.5%207.2a5.4%205.4%200%200%201%205.4%205.4c0%203.9-5.4%208.6-5.4%208.6s-5.4-4.7-5.4-8.6a5.4%205.4%200%200%201%205.4-5.4Z%22%20fill%3D%22%23F5A623%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2235.5%22%20cy%3D%2212.6%22%20r%3D%222.1%22%20fill%3D%22%23123332%22%2F%3E%0A%3C%2Fsvg%3E" />
     <meta name="color-scheme" content="light" />
 
     <!-- Warm up the CDNs used by the migrated legacy pages. -->
@@ -26,7 +34,7 @@
 
       body {
         margin: 0;
-        background: #f7fbfb;
+        background: #F6F9F8;
       }
 
       #tripzova-route-loader {
@@ -36,7 +44,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f7fbfb;
+        background: #F6F9F8;
         opacity: 1;
         visibility: visible;
         pointer-events: all;
@@ -55,21 +63,14 @@
         align-items: center;
         gap: 13px;
         color: #172033;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
 
       .tripzova-loader-logo {
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        display: grid;
-        place-items: center;
-        background: #39b9ad;
-        box-shadow: 0 10px 28px rgba(57, 185, 173, 0.22);
-        color: #fff;
-        font-size: 25px;
-        font-weight: 800;
-        line-height: 1;
+        width: 56px;
+        height: 56px;
+        display: block;
+        filter: drop-shadow(0 10px 24px rgba(57, 185, 173, 0.28));
         animation: tripzova-loader-pulse 900ms ease-in-out infinite alternate;
       }
 
@@ -93,7 +94,7 @@
   <body aria-busy="true">
     <div id="tripzova-route-loader" aria-hidden="true">
       <div class="tripzova-loader-inner">
-        <div class="tripzova-loader-logo">T</div>
+        <svg class="tripzova-loader-logo" width="56" height="56" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="TRIPZOVA"><rect width="48" height="48" rx="14" fill="#076d65"/><path d="M9 13H39M16 37C16 26 32 26 32 13" stroke="white" fill="none" stroke-linecap="round" stroke-width="6"/><circle cx="33" cy="35" r="5" fill="#67e5d5"/></svg>
         <div class="tripzova-loader-text">TRIPZOVA</div>
       </div>
     </div>

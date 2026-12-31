@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
            BASIC USER INFORMATION
         ========================================= */
 
+        authVersion: { type: Number, default: 0 },
         firstName: {
             type: String,
             required: true,
@@ -40,7 +41,7 @@ const userSchema = new mongoose.Schema(
 
         googleId: {
             type: String,
-            default: null
+            default: undefined
         },
 
 
@@ -112,7 +113,8 @@ const userSchema = new mongoose.Schema(
                 "customer",
                 "traveller",
                 "partner",
-                "admin"
+                "admin",
+                "driver"
             ],
             default: "customer"
         },
@@ -185,7 +187,8 @@ userSchema.index(
     { googleId: 1 },
     {
         unique: true,
-        sparse: true
+        name: "verified_google_subject",
+        partialFilterExpression: { googleId: { $type: "string" } }
     }
 );
 

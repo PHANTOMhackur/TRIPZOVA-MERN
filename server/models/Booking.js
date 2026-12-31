@@ -168,6 +168,8 @@ const bookingSchema = new mongoose.Schema(
             type: String,
             enum: [
                 "pending",
+                "unpaid",
+                "partially_paid",
                 "paid",
                 "failed",
                 "refunded"
@@ -215,8 +217,25 @@ const bookingSchema = new mongoose.Schema(
     }
 );
 
+bookingSchema.add({
+    branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch' },
+    quoteId: { type: mongoose.Schema.Types.ObjectId, ref: 'Quote' },
+    pickupAt: Date, serviceZone: String, dispatchDue: Date, version: {type:Number,default:0},
+    state: {type:String,enum:['requested','rejected','held','matching','confirmed','assigned','arrived','in_progress','dropped','completed','cancelled','expired']},
+    activeQuote:{type:mongoose.Schema.Types.ObjectId,ref:'Quote'},holdId:mongoose.Schema.Types.ObjectId,
+    assignmentId:mongoose.Schema.Types.ObjectId,startedAt:Date,reportedCash:Number,collectedPaise:{type:Number,default:0},
+    duePaise:Number, onlinePaidPaise:{type:Number,default:0}, advancePaidPaise:{type:Number,default:0}, reason:String, arrivedAt:Date, dropEvidence:String,
+    passengerConsentAt: Date, quoteSnapshot: { type: Object, immutable: true },
+    policySnapshot: { type: Object, immutable: true }
+});
+bookingSchema.index({ quoteId: 1 }, { unique: true, partialFilterExpression: {quoteId:{$type:'objectId'}} });
+bookingSchema.index({ customer:1, createdAt:-1, _id:1 });
+bookingSchema.index({ branch:1, state:1, pickupAt:1 });
+bookingSchema.index({state:1,dispatchDue:1});
 bookingSchema.index({ customer: 1 });
 bookingSchema.index({ partner: 1 });
+bookingSchema.index({partner:1,branch:1,_id:-1});
+bookingSchema.index({branch:1,_id:-1});
 bookingSchema.index({ vehicle: 1 });
 bookingSchema.index({ bookingStatus: 1 });
 bookingSchema.index({ travelDate: 1 });

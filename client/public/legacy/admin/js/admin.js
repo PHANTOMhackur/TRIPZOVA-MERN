@@ -222,6 +222,7 @@ function setupLogout() {
             }
 
 
+            fetch('/api/auth/logout', { method:'POST', keepalive:true }).catch(() => {});
             localStorage.removeItem("tripzovaToken");
             localStorage.removeItem("tripzovaUser");
             localStorage.removeItem("tripzovaAdminToken");

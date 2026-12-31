@@ -3,7 +3,7 @@ import usePageTitle from '../../hooks/usePageTitle';
 
 export default function GoogleAccountTypePage() {
   usePageTitle("Choose Account Type | TRIPZOVA");
-  useLegacyPage({ styles: ["/legacy/google-account-type.css"], scripts: ["https://verify.msg91.com/otp-provider.js", "/legacy/google-account-type.js"], beforeLoad: () => { window.__tripzovaAutoInitMsg91 = true; window.configuration = { widgetId: import.meta.env.VITE_MSG91_WIDGET_ID || '', tokenAuth: import.meta.env.VITE_MSG91_TOKEN_AUTH || '', identifier: '', exposeMethods: true, captchaRenderId: 'msg91-captcha', success: (data) => console.log('MSG91 success:', data), failure: (error) => console.error('MSG91 failure:', error) }; } });
+  useLegacyPage({ styles: ["/legacy/google-account-type.css"], scripts: ["https://verify.msg91.com/otp-provider.js", "/legacy/google-account-type.js"], beforeLoad: () => { window.__tripzovaAutoInitMsg91 = true; window.configuration = { widgetId: import.meta.env.VITE_MSG91_WIDGET_ID || '', tokenAuth: import.meta.env.VITE_MSG91_TOKEN_AUTH || '', identifier: '', exposeMethods: true, captchaRenderId: 'msg91-captcha', success: () => {}, failure: () => {} }; } });
 
   return (
     <>
@@ -55,6 +55,7 @@ export default function GoogleAccountTypePage() {
             </button>
           </div>
           <div className={"account-type-phone-step"} id={"phoneStep"} style={{display: "none"}}>
+            <fieldset id="partnerAddress" hidden><label>City<input id="signupCity" /></label><label>Business address<input id="signupAddress" /></label></fieldset>
             <p className={"phone-step-intro"}>
               One last step - verify your phone number
                         to finish creating your account.

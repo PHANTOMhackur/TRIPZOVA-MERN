@@ -18,7 +18,7 @@ const confirmTravellerBtn = document.getElementById("confirmTravellerBtn");
 const message = document.getElementById("message");
 const userInfo = document.getElementById("userInfo");
 
-let googleUser = null;
+let signupRole = "traveller";
 let msg91AccessToken = "";
 let phoneVerified = false;
 
@@ -27,42 +27,15 @@ let phoneVerified = false;
    GET GOOGLE DATA
 ========================================= */
 
-const params = new URLSearchParams(window.location.search);
-const encodedData = params.get("data");
-
-if (!encodedData) {
-
-    showError("Google signup information is missing. Please try again.");
-
-} else {
-
-    try {
-
-        googleUser = JSON.parse(decodeURIComponent(encodedData));
-
-        if (googleUser.email) {
-            userInfo.textContent = `Signing up with ${googleUser.email}`;
-        }
-
-        travellerBtn.addEventListener("click", () => {
-            accountOptions.style.display = "none";
-            phoneStep.style.display = "block";
-        });
-
-        partnerBtn.addEventListener("click", () => {
-            window.location.href =
-                `google-partner-/register?data=${encodeURIComponent(
-                    JSON.stringify(googleUser)
-                )}`;
-        });
-
-    } catch (error) {
-
-        console.error("Google account data error:", error);
-        showError("Unable to read Google account information.");
-    }
+function chooseRole(role) {
+    signupRole = role;
+    accountOptions.style.display = "none";
+    phoneStep.style.display = "block";
+    document.getElementById("partnerAddress").hidden = role !== "partner";
+    confirmTravellerBtn.textContent = "Continue";
 }
-
+travellerBtn.addEventListener("click", () => chooseRole("traveller"));
+partnerBtn.addEventListener("click", () => chooseRole("partner"));
 
 if (backToChoiceBtn) {
     backToChoiceBtn.addEventListener("click", () => {
@@ -161,7 +134,7 @@ if (googleSendOtpBtn) {
 
                 function (error) {
 
-                    console.error("MSG91 Send OTP error:", error);
+
 
                     googleSendOtpBtn.disabled = false;
                     googleSendOtpBtn.textContent = "Send OTP";
@@ -172,7 +145,7 @@ if (googleSendOtpBtn) {
 
         } catch (error) {
 
-            console.error("MSG91 sendOtp exception:", error);
+
 
             googleSendOtpBtn.disabled = false;
             googleSendOtpBtn.textContent = "Send OTP";
@@ -241,7 +214,7 @@ if (googleVerifyOtpBtn) {
 
                 function (error) {
 
-                    console.error("MSG91 Verify OTP error:", error);
+
 
                     googleVerifyOtpBtn.disabled = false;
                     googleVerifyOtpBtn.textContent = "Verify OTP";
@@ -252,7 +225,7 @@ if (googleVerifyOtpBtn) {
 
         } catch (error) {
 
-            console.error("MSG91 verifyOtp exception:", error);
+
 
             googleVerifyOtpBtn.disabled = false;
             googleVerifyOtpBtn.textContent = "Verify OTP";
@@ -324,12 +297,11 @@ if (confirmTravellerBtn) {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    googleId: googleUser.googleId,
-                    email: googleUser.email,
-                    firstName: googleUser.firstName,
-                    lastName: googleUser.lastName,
-                    phone,
-                    role: "traveller",
+                    phone, role: signupRole,
+                    ...(signupRole === "partner" ? {
+                        city: document.getElementById("signupCity").value.trim(),
+                        address: document.getElementById("signupAddress").value.trim()
+                    } : {}),
                     msg91AccessToken
                 })
             });
@@ -346,11 +318,11 @@ if (confirmTravellerBtn) {
             localStorage.setItem("tripzovaToken", data.token);
             localStorage.setItem("tripzovaUser", JSON.stringify(data.user));
 
-            window.location.href = "/";
+            window.location.href = signupRole === "partner" ? "/partner/" : "/";
 
         } catch (error) {
 
-            console.error("Google account creation error:", error);
+
 
             showError("Unable to connect to TRIPZOVA. Please try again.");
 
@@ -366,11 +338,11 @@ if (confirmTravellerBtn) {
 ========================================= */
 
 function showError(text) {
-    message.innerHTML = `<div class="message-error">${text}</div>`;
+    message.className = "message-error"; message.textContent = text;
 }
 
 function showSuccess(text) {
-    message.innerHTML = `<div class="message-success">${text}</div>`;
+    message.className = "message-success"; message.textContent = text;
 }
 
 function clearMessage() {
