@@ -275,7 +275,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
 
 if (require.main === module) process.exit(main());
 
-module.exports = {
+module.exports = { loadModels,
   productionRefusal,
   requiredEnvNames,
   syntheticSeedPlan,

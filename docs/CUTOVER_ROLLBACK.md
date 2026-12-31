@@ -89,3 +89,30 @@ vice versa after switching back.
   raises an operations exception case instead of silently overlapping.
   Buffer/duty/backup-dispatch rules beyond existing policy fields are owner
   decisions.
+
+## Owner launch steps (Render, MongoDB, Vercel)
+
+Rehearsed locally by `server/test/cutover.test.js`; never yet run against
+the live services. Names below are settings; enter values in the host's own
+dashboard and never commit them.
+
+1. **Back up** the production database and confirm the backup can be restored.
+   Plan a quiet window: new unique indexes also apply to the old backend.
+2. **Render settings** to add before deploying the V2 code:
+   `NODE_ENV=production`, `TRIPZOVA_DEPLOYMENT=production`,
+   `TRIPZOVA_DEPLOYMENT_IDENTITY` (any label), `TRIPZOVA_INVENTORY=v2`,
+   `TRIPZOVA_POLICY_JSON` and `TRIPZOVA_DOCUMENT_POLICY_JSON` (owner
+   approved), `STAFF_MFA_KEY` (64 hex characters; keep it safe, because
+   changing it breaks existing staff authenticators). `CLIENT_URL` must list
+   https origins only, with no trailing slash. Check the existing
+   `MONGO_URI`, `JWT_SECRET` and provider settings are still present.
+3. **Indexes**, from inside the production service, in `server/`:
+   `node scripts/check-indexes.js` reports only. If it says BLOCKED, resolve
+   the duplicates by hand. Then run it with
+   `--create --confirm=<database name>` until it prints `READY`.
+4. **Deploy the API**, then check `https://api.tripzova.in/api/v2/capabilities`
+   shows `inventoryMode: "v2"` and `payments: false`.
+5. **Staff:** every staff account enrols two-step login.
+6. **Website last:** replace `client/vercel.json` with the contents of
+   `client/vercel.production.json` in the release commit, deploy to Vercel
+   production, and run the smoke checks above.
