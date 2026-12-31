@@ -48,6 +48,7 @@ const isolation = require('../config/isolation');
 
 const DEMO_PASSWORD = 'TripzovaDemo@2026';
 const DEMO_RECOVERY_CODE = 'demo-recovery-code-tranche12';
+const { VEHICLE_CATEGORIES } = require('../config/ownerDraft');
 const DEMO_DOC_TYPE = 'demo-document';
 const DEFAULT_MONGO_URI = 'mongodb://127.0.0.1:27017/tripzova_demo?replicaSet=tz_demo';
 const ALLOWED_DBS = ['tripzova_demo', 'tripzova_development', 'tripzova_fixture', 'tripzova_test'];
@@ -92,6 +93,7 @@ const PLACES = {
   adajan: 'Adajan',
   vesu: 'Vesu',
   athwa: 'Athwa',
+  vadodara: 'Vadodara',
 };
 // [meters, seconds] per unordered pair; emitted in both directions.
 const LEGS = {
@@ -102,6 +104,9 @@ const LEGS = {
   'surat-station|athwa': [4500, 1000], 'surat-airport|adajan': [18000, 2700],
   'surat-airport|vesu': [13000, 2100], 'surat-airport|athwa': [15000, 2300],
   'adajan|vesu': [12000, 2200], 'adajan|athwa': [6000, 1300], 'vesu|athwa': [7000, 1400],
+  'surat-depot|vadodara': [155000, 9900], 'surat-station|vadodara': [153000, 9800],
+  'surat-airport|vadodara': [166000, 10800], 'adajan|vadodara': [156000, 10200],
+  'vesu|vadodara': [162000, 10600], 'athwa|vadodara': [157000, 10300],
 };
 function demoRoutes() {
   const routes = {};
@@ -137,6 +142,7 @@ function demoPolicy() {
     placeLabels: { ...PLACES },
     routes: demoRoutes(),
     rates: { [IDS.sedan]: demoRate(1800, 150000), [IDS.suv]: demoRate(2400, 220000) },
+    vehicleCategories: structuredClone(VEHICLE_CATEGORIES),
     ownerPolicy: {},
   };
 }

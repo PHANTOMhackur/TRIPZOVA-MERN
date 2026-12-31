@@ -136,6 +136,19 @@ test('V2 inventory and lifecycle',{timeout:90000},async t=>{
     assert.notEqual((await raw('a','GET','bookings/my')).status,409);
     assert.equal((await raw('a','POST','v2/no-such-route')).status,404);
   })
+  await t.test('Admin category list limits new vehicles and keeps existing ones',async()=>{
+    app.locals.bookingPolicy.vehicleCategories=[{key:'suv',label:'SUV',active:true},{key:'old',label:'Old',active:false}]
+    try{
+      for(const categoryKey of ['sedan','old'])await api('owner','partner/fleet',{...spec,vehicleNumber:'CATTEST1',categoryKey},422)
+      const v=await api('owner','partner/fleet',{...spec,vehicleNumber:'CATTEST1',categoryKey:'suv'})
+      assert.deepEqual((await api('owner','operations')).vehicleCategories,[{key:'suv',label:'SUV'}])
+      assert.deepEqual((await api('a','catalog')).categories,[{key:'suv',label:'SUV'}])
+      app.locals.bookingPolicy.vehicleCategories=[{key:'suv',label:'SUV',active:false},{key:'muv',label:'MUV',active:true}]
+      const {branchId,vehicleNumber,...edit}=spec
+      await api('owner','partner/fleet/'+v.id+'/edit',{...edit,categoryKey:'suv',expectedVersion:0})
+      await api('owner','partner/fleet/'+v.id+'/edit',{...edit,categoryKey:'sedan',expectedVersion:1},422)
+    }finally{delete app.locals.bookingPolicy.vehicleCategories}
+  })
   const added=await api('owner','partner/fleet',spec);
   await api('owner','partner/fleet',spec,409);
   await api('outsider','partner/fleet/'+added.id+'/archive',{expectedVersion:0},403);

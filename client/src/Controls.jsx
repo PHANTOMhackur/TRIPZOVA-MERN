@@ -24,12 +24,25 @@ function PolicyFields({policy,update}){
  const labels={quoteSec:'Quote validity (seconds)',holdSec:'Hold validity (seconds)',responseSec:'Partner deadline (seconds)',contactSec:'Driver contact lead (seconds)',dutySec:'Duty limit (seconds)',restSec:'Minimum rest (seconds)',turnaroundSec:'Turnaround (seconds)',commissionBps:'Commission (basis points)',supportSec:'Support target (seconds)',pinAttempts:'PIN attempt limit'}
  const flags={cashEnabled:'Cash bookings',allowPickupCash:'Cash at pickup'}
  const change=patch=>update(pretty({...policy,...patch}))
+ const [problem,warn]=useState('')
+ const categories=Array.isArray(policy.vehicleCategories)?policy.vehicleCategories:[]
  const trips=policy.bookingTypes||['one_way','round_trip','rental']
  return <><details open><summary>Booking and support rules</summary>
  <div className="rules">{Object.entries(labels).map(([k,title])=><label key={k}>{title}<input type="number" min={0} step={1} value={policy[k]??''} onChange={e=>change({[k]:e.target.value===''?undefined:Number(e.target.value)})}/></label>)}</div>
  <div className="tools">{Object.entries(flags).map(([k,title])=><label key={k}><input type="checkbox" checked={!!policy[k]} onChange={e=>change({[k]:e.target.checked})}/>{title}</label>)}</div>
  <fieldset><legend>Booking types</legend>{['one_way','round_trip','rental'].map(k=><label key={k}><input type="checkbox" checked={trips.includes(k)} onChange={e=>change({bookingTypes:e.target.checked?[...trips,k]:trips.filter(v=>v!==k)})}/>{k.replace('_',' ')}</label>)}</fieldset>
  <div className="tools">{['immediate','reservations'].map(k=><label key={k}><input type="checkbox" checked={policy.features?.[k]!==false} onChange={e=>change({features:{...policy.features,[k]:e.target.checked}})}/>Enable {k}</label>)}</div></details>
+ <details><summary>Vehicle categories</summary>
+ <p>Partners choose from the active categories. With an empty list they can type any category. Switching one off keeps existing vehicles.</p>
+ {categories.map(c=><label key={c.key}><input type="checkbox" checked={c.active===true} onChange={e=>change({vehicleCategories:categories.map(x=>x.key===c.key?{...x,active:e.target.checked}:x)})}/>{c.label} ({c.key})</label>)}
+ <form onSubmit={e=>{
+   e.preventDefault()
+   const name=new FormData(e.currentTarget).get('label').trim(),key=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)
+   if(!key||categories.some(c=>c.key===key)){warn('Use a new category name with letters or numbers.');return}
+   warn('')
+   change({vehicleCategories:[...categories,{key,label:name,active:true}]})
+   e.currentTarget.reset()
+ }}><label>New category<input required name="label" maxLength={60}/></label><button type="submit">Add category to draft</button></form><Alert>{problem}</Alert></details>
  <details><summary>In-app notifications</summary>
  <label><input type="checkbox" checked={policy.notifications?.enabled!==false} onChange={e=>change({notifications:{templates:{},...policy.notifications,enabled:e.target.checked}})}/>Deliver in-app notifications</label>
  <form onSubmit={e=>{

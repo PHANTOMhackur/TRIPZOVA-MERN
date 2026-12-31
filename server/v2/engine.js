@@ -990,7 +990,7 @@ router.get('/catalog',async(req,res)=>{
   res.json({places:keys.map(key=>({key,name:p.placeLabels?.[key]||key,label:p.placeLabels?.[key]||key,
       state:p.placeStates?.[key]||null,coordinates:p.placeCoordinates?.[key]||null,
       lat:p.placeCoordinates?.[key]?.lat??null,lng:p.placeCoordinates?.[key]?.lng??null})),
-    vehicles:vehicleRows.slice(0,500),more:{vehicles:vehicleRows.length>500},cashEnabled:p.cashEnabled===true});
+    vehicles:vehicleRows.slice(0,500),more:{vehicles:vehicleRows.length>500},categories:categories(p),cashEnabled:p.cashEnabled===true});
 });
 // Tranche 16: suggest approved places by prefix/substring. Real pricing
 // stays route-matrix only; a production geocoder (Nominatim/Google
@@ -1079,11 +1079,15 @@ post('/partner/branches',partner,'branchCode',async({s,u,x})=>{
   return result(b)
 })
 const specs='vehicleName categoryKey modelKey seatCapacity luggageCapacity vehicleType fuelType'
-function fields(x){
+// Admin manages the category list in the versioned policy. Without a list any
+// text is accepted, and a vehicle keeps a category that was later switched off.
+const categories=p=>(p.vehicleCategories||[]).filter(c=>c.active).map(({key,label})=>({key,label}))
+function fields(x,p,current){
   check(['vehicleName','categoryKey','modelKey','vehicleType','fuelType'].every(k=>plain(x[k]))&&integer(x.seatCapacity)&&x.seatCapacity>0&&integer(x.luggageCapacity))
+  check(!p.vehicleCategories||x.categoryKey===current||categories(p).some(c=>c.key===x.categoryKey),'INVALID_CATEGORY')
   return Object.fromEntries(specs.split(' ').map(k=>[k,x[k]]))
 }
-post('/partner/fleet',partner,specs+' branchId vehicleNumber',async({u,s,x})=>{
+post('/partner/fleet',partner,specs+' branchId vehicleNumber',async({u,s,x,p})=>{
   check(id(x.branchId)&&plain(x.vehicleNumber))
   await staff(s,u,x.branchId)
   await get(M.Membership,{user:u._id,branch:x.branchId,status:'active',roles:{$in:['owner','manager']}},s)
@@ -1091,12 +1095,12 @@ post('/partner/fleet',partner,specs+' branchId vehicleNumber',async({u,s,x})=>{
   check(/^[A-Z0-9]{5,20}$/.test(reg))
   check(!await VehicleModel.exists({$or:[{canonicalRegistration:reg},{vehicleNumber:reg}]}).session(s),'DUPLICATE',409)
   check((await M.Branch.updateOne({_id:x.branchId,status:'active'},{$inc:{version:1}},{session:s})).matchedCount)
-  const v=await create(VehicleModel,{...fields(x),partner:u._id,branch:x.branchId,vehicleNumber:reg,canonicalRegistration:reg,vehicleStatus:'pending',adminApproval:'pending'},s)
+  const v=await create(VehicleModel,{...fields(x,p),partner:u._id,branch:x.branchId,vehicleNumber:reg,canonicalRegistration:reg,vehicleStatus:'pending',adminApproval:'pending'},s)
   await create(M.ScheduleHead,I.resource('vehicle',v._id),s)
   return result(v)
 })
 for(const op of ['archive','edit','approve','photo']){
-  post('/partner/fleet/:id/'+op,op==='approve'?admin:partner,'expectedVersion '+(op==='photo'?'photo':op==='edit'?specs:op==='approve'?'documentsUntil':''),async({s,param,u,x})=>{
+  post('/partner/fleet/:id/'+op,op==='approve'?admin:partner,'expectedVersion '+(op==='photo'?'photo':op==='edit'?specs:op==='approve'?'documentsUntil':''),async({s,param,u,x,p})=>{
     const v=await get(VehicleModel,{_id:param},s)
     if(op!=='approve'){authorize(u,partner,v.partner);await staff(s,u,v.branch)}
     check(v.version===x.expectedVersion&&v.vehicleStatus!=='inactive','VERSION_CONFLICT',409)
@@ -1116,7 +1120,7 @@ for(const op of ['archive','edit','approve','photo']){
       check(asset&&require('./photos').PHOTO_URL.test(asset.url)&&!v.vehiclePhotos.includes(asset.url),'PHOTO_NOT_APPROVED',409)
       v.vehiclePhotos.push(asset.url);v.vehicleStatus='pending';v.adminApproval='pending'
     }
-    else Object.assign(v,fields(x),{vehicleStatus:'pending',adminApproval:'pending'})
+    else Object.assign(v,fields(x,p,v.categoryKey),{vehicleStatus:'pending',adminApproval:'pending'})
     v.version++;await v.save({session:s});return result(v)
   })
 }
@@ -1206,6 +1210,7 @@ router.get('/operations',authenticate,async(req,res)=>{
   const returnPage=await capped(M.BookingReturn.find({partner:u._id,state:{$in:['pending_ready','exception_open']}}).sort({_id:-1})
     .select('booking vehicle driver state actualReadyAt exceptionCase version'),50)
   res.json({reviews,staffList:staffPage.rows,photosEnabled:require('./photos').photosEnabled(req),branches,fleet,bookings:bookingsPage.rows,summary,ledger,totals,team,calendar:calendarPage.rows,profile,returnStates:returnPage.rows,
+    vehicleCategories:categories(p),
     rates:Object.fromEntries(fleet.map(v=>[v.id,p.rates[v.id]])),
     more:{reviews:reviewsPage.more,branches:membershipsPage.more,staffList:staffPage.more,fleet:fleetPage.more,
       bookings:bookingsPage.more,ledger:statement.ledger.length>100,team:membersPage.more,calendar:calendarPage.more,returnStates:returnPage.more}})

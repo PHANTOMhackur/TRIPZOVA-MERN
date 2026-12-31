@@ -3,7 +3,7 @@ const {check,integer,id,policy,date}=require('./pricing')
 const {fail}=require('./core')
 const latest=(filter={},session=null)=>Revision.findOne(filter).sort({revision:-1}).session(session).lean()
 const live=async fallback=>(await latest({stage:'published'}))?.policy||fallback
-const allowed='version matrixVersion validUntil confirmation cashEnabled allowPickupCash quoteSec holdSec responseSec contactSec dutySec restSec turnaroundSec commissionBps pinAttempts cancellation rates routes serviceAreas servicePoints placeLabels placeCoordinates bookingTypes reviewEditSec supportSec notifications features ownerPolicy'.split(' ')
+const allowed='version matrixVersion validUntil confirmation cashEnabled allowPickupCash quoteSec holdSec responseSec contactSec dutySec restSec turnaroundSec commissionBps pinAttempts cancellation rates routes serviceAreas servicePoints placeLabels placeCoordinates bookingTypes reviewEditSec supportSec notifications features vehicleCategories ownerPolicy'.split(' ')
 // Serialize sales and publication on the same durable record.
 // C1: before the first publication, sales run under the env fallback policy,
 // which acts as version 0. Callers pass that fallback version so a sale that
@@ -93,6 +93,15 @@ function validate(p){
     for(const [key,n] of Object.entries(r.fixed||{}))check(/^(one_way|round_trip):[\w-]+>[\w-]+$/.test(key)&&p.routes[key.split(':')[1]]&&amount(n)&&n>0)
     const fields=['base','minutes','meters','extraKm','extraMinute']
     only(r.rental,fields);check(fields.every(k=>amount(r.rental[k]))&&r.rental.base&&r.rental.minutes)
+  }
+  if(p.vehicleCategories!==undefined){
+    const list=p.vehicleCategories
+    check(Array.isArray(list)&&list.length>0&&list.length<=50)
+    for(const c of list){
+      only(c,['key','label','active'])
+      check(typeof c.key==='string'&&/^[a-z0-9][a-z0-9_-]{0,39}$/.test(c.key)&&typeof c.label==='string'&&c.label.trim()&&c.label.length<=60&&typeof c.active==='boolean')
+    }
+    check(new Set(list.map(c=>c.key)).size===list.length&&list.some(c=>c.active))
   }
   if(p.features!==undefined){only(p.features,['immediate','reservations']);check(Object.values(p.features).every(v=>typeof v==='boolean'))}
   if(p.notifications!==undefined){

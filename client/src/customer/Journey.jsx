@@ -64,6 +64,7 @@ export function Stops({f,set,places}){
 }
 export function Filters({x,apply}){
  const {data}=useRead('/catalog'),vehicles=data?.vehicles||[],[error,warn]=useState('')
+ const named=v=>data?.categories?.find(c=>c.key===v)?.label||v
  const options=k=>[...new Set(vehicles.flatMap(v=>v[k]||[]))].filter(Boolean)
  return <Card><details><summary>Filter rides &amp; fares</summary><form onSubmit={e=>{
    e.preventDefault()
@@ -81,7 +82,7 @@ export function Filters({x,apply}){
    else if(f.model){journey.kind='model';journey.key=f.model}
    apply(journey,filters)
  }}>
- <div className="options">{[['Category','category','categoryKey'],['Model','model','modelKey'],['Features & accessibility','feature','features']].map(([name,key,field])=><label key={key}>{name}<select name={key}><option value="">No extra filter</option>{options(field).map(v=><option key={v}>{v}</option>)}</select></label>)}
+ <div className="options">{[['Category','category','categoryKey'],['Model','model','modelKey'],['Features & accessibility','feature','features']].map(([name,key,field])=><label key={key}>{name}<select name={key}><option value="">No extra filter</option>{options(field).map(v=><option key={v} value={v}>{key==='category'?named(v):v}</option>)}</select></label>)}
  {['min','max'].map(k=><label key={k}>{k==='min'?'Minimum fare (₹)':'Maximum fare (₹)'}<input name={k} type="number" step="0.01" min={0}/></label>)}
  <label>Passengers<input type="number" name="riders" required min={1} defaultValue={x.riders}/></label><label>Bags<input type="number" name="bags" min={0} required defaultValue={x.bags}/></label></div>
  <Alert>{error}</Alert><button type="submit">Apply filters</button><button type="reset" onClick={()=>apply(x,{})}>Reset filters</button></form></details></Card>
