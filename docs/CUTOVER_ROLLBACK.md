@@ -97,6 +97,12 @@ the live services. Names below are settings; enter values in the host's own
 dashboard and never commit them.
 
 1. **Back up** the production database and confirm the backup can be restored.
+   The Atlas free plan makes no backups. Copy `MONGO_URI` from Render, then in
+   `server/` run
+   `Get-Clipboard | node scripts/backup-database.js --out=D:/TRIPZOVA-BACKUPS`.
+   It only reads the database, tests a restore locally and must end with
+   `RESTORE TEST PASSED`. Car photos (Cloudinary) are not included. The file
+   holds private customer data: keep it outside the project.
    Plan a quiet window: new unique indexes also apply to the old backend.
 2. **Render settings** to add before deploying the V2 code:
    `NODE_ENV=production`, `TRIPZOVA_DEPLOYMENT=production`,

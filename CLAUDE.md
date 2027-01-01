@@ -20,7 +20,7 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - Never invent ratings, counts, availability or live tracking.
 - Customers may sign up free by email code or Google; the unverified number lives in `contactPhone`, never `phone`. Partners and drivers need a verified mobile.
 - Booking email/SMS/phone alerts: `server/services/messages.js` and `server/v2/push.js` (alerts carry no content), queued by the outbox worker as `Delivery` rows; sent only when live and allowed. Keep the PIN out, and SMS variables to 30 plain characters. Owner setup: `docs/GO_LIVE_SERVICES.md`.
-- Never commit `.env`. Never point local tools at production MongoDB.
+- Never commit `.env`. Never point local tools at production MongoDB; the one exception is the read-only `server/scripts/backup-database.js`, run by the owner.
 
 ## Commands
 - Server tests: `cd server && npm test` (disposable MongoDB)
