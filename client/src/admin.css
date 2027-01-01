@@ -137,3 +137,4 @@
   .tz.control.dash td:first-child,.tz.control.dash th:first-child{min-width:150px;max-width:195px}
 }
 @media(prefers-reduced-motion:reduce){.tz.control.dash *{transition:none!important;animation:none!important}}
+.control .cell-list{white-space:nowrap;word-break:normal}

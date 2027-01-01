@@ -561,9 +561,9 @@ never reuse elsewhere; all `@example.invalid`):
 | Driver | demo-driver@example.invalid | TripzovaDemo@2026 |
 | Admin | demo-admin@example.invalid | TripzovaDemo@2026 |
 
-The Vercel preview uses a separate sample API (`client/api/_demo-handler.js`).
-It has 15 sample cars and accepts `customer@`, `partner@`, `driver@` and
-`admin@tripzova.test` with the same password.
+The Vercel preview uses a separate sample API (`client/api/_demo-handler.js`)
+with 6 sample partners, 20 drivers and 24 cars. Its sign-ins and a step-by-step
+guide for every role are in [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 Admin MFA recovery code (single-use; re-running the seed restores it):
 `demo-recovery-code-tranche12`.

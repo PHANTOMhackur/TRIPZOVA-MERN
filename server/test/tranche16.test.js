@@ -69,8 +69,8 @@ test('catalog: India-wide places with coordinates, demo vehicles kept', async ()
     const p = r.body.places.find(x => x.key === key);
     assert.ok(p && p.lat && p.lng && p.state, key);
   }
-  assert.equal(r.body.vehicles.length, 15);
-  assert.equal(new Set(r.body.vehicles.map(v => v._id)).size, 15);
+  assert.equal(r.body.vehicles.length, 24);
+  assert.equal(new Set(r.body.vehicles.map(v => v._id)).size, 24);
   // Every sample car has a photo file with a published credit.
   const cars = path.join(__dirname, '..', '..', 'client', 'public', 'cars');
   const credits = require('node:fs').readFileSync(path.join(cars, 'credits.html'), 'utf8');
@@ -87,7 +87,7 @@ test('offers: distance fare for known cities, farther costs more', async () => {
     kind: 'category', key: 'sedan', pickupAt: new Date(Date.now() + 86400000).toISOString()};
   const near = await call(handler, 'GET', '/offers' + qs({...base, from: 'indore', to: 'ujjain'}));
   assert.equal(near.code, 200);
-  assert.equal(near.body.items.length, 4);
+  assert.equal(near.body.items.length, 6);
   const item = near.body.items[0];
   assert.equal(item.demo, true);
   assert.match(item.fareLabel, /estimate/);
@@ -113,7 +113,7 @@ test('offers: free-text small town + caller coordinates, deterministic', async (
     toLabel: 'Chhota Bazaar, District Road'};
   const a = await call(handler, 'GET', '/offers' + qs(free));
   const b = await call(handler, 'GET', '/offers' + qs(free));
-  assert.equal(a.body.items.length, 4);
+  assert.equal(a.body.items.length, 6);
   assert.equal(a.body.items[0].fareBasis, 'free_text_estimate');
   assert.ok(a.body.items[0].meters >= 8000 && a.body.items[0].meters <= 60000);
   assert.equal(a.body.items[0].totalPaise, b.body.items[0].totalPaise, 'deterministic fare');
@@ -127,9 +127,9 @@ test('offers: free-text small town + caller coordinates, deterministic', async (
     'Kochi airport-Munnar meters ' + coords.body.items[0].meters);
   // No kind/key at all still returns demo vehicles for any India pair.
   const any = await call(handler, 'GET', '/offers' + qs({from: 'jaipur', to: 'agra', riders: 2}));
-  assert.equal(any.body.items.length, 15);
+  assert.equal(any.body.items.length, 24);
   const anyKey = await call(handler, 'GET', '/offers' + qs({from: 'jaipur', to: 'agra', riders: 2, kind: 'category', key: 'any'}));
-  assert.equal(anyKey.body.items.length, 15);
+  assert.equal(anyKey.body.items.length, 24);
 });
 
 test('quote -> hold -> booking for Kochi airport, DEMO-0001 intact', async () => {

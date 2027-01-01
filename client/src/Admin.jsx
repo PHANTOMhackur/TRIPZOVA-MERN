@@ -107,6 +107,7 @@ function Cell({k,v}){
  if(v==null)return '—'
  if(k.endsWith('Paise'))return <span className="money">{money(v)}</span>
  if(Array.isArray(v)&&v.every(x=>typeof x!=='object'))return v.map(label).join(', ')||'None'
+ if(typeof v==='object'&&!Array.isArray(v)&&Object.values(v).every(x=>x===null||typeof x!=='object'))return <div className="cell-list">{Object.entries(v).map(([key,x])=><div key={key}>{label(heading(key))}: <b><Cell k={key} v={x}/></b></div>)}</div>
  if(typeof v==='object')return <pre>{JSON.stringify(v,null,2)}</pre>
  const text=String(v)
  if(/^[0-9a-f]{24}$/.test(text))return <RecordId value={text}/>
