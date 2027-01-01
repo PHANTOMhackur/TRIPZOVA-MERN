@@ -238,6 +238,39 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
     await shot('driver-declared-work-tablet', 820, 1180);
     await shot('driver-declared-work-desktop', 1440, 960);
 
+    // Private document: a phone photo, checked by a pretend scanner.
+    const picture = { name: 'phone.jpg', mimeType: 'image/jpeg', buffer: await require('sharp')({ create:
+      { width: 640, height: 480, channels: 3, background: '#16a394' } }).jpeg().toBuffer() };
+    await M.OperationsReview.create({ applicant: accounts.owner._id, kind: 'vehicle', vehicle: car, status: 'pending',
+      details: { reference: 'browser' }, documentsUntil: iso(864000000) });
+    backend.locals.scanEvidence = async () => 'clean'; backend.locals.retentionSec = 86400;
+    await enter('owner', '/partner/profile');
+    await page.getByText('Private attachments').first().click();
+    await page.getByLabel(/Photo or PDF, up to 10 MB/).setInputFiles(picture);
+    await page.getByRole('button', { name: 'Attach', exact: true }).click();
+    await page.getByRole('link', { name: 'Download', exact: true }).waitFor();
+    await shot('partner-document', 390, 844);
+
+    // Car photo: partner sends, staff approve, partner adds it to the car.
+    await page.route('https://res.cloudinary.com/**', r => r.fulfill({ contentType: 'image/jpeg', body: picture.buffer }));
+    backend.locals.photoStageProvider = { needsFile: true,
+      prepare: f => require('../services/images').clean(f.buffer, f.mimetype),
+      stage: async ({ requestKey }) => ({ url: 'https://res.cloudinary.com/fixture/image/upload/' + requestKey + '.jpg', expiresAt: iso(3600000) }) };
+    await enter('owner', '/partner/vehicles');
+    await page.getByLabel(/Vehicle photo, up to 10 MB/).setInputFiles(picture);
+    await page.getByRole('button', { name: 'Upload for review' }).click();
+    await page.getByText('Waiting for review').waitFor();
+    await shot('partner-car-photo', 390, 844);
+    await enter('finA', '/admin/photos');
+    await page.getByLabel(/Reason/).fill('Clear photo');
+    await shot('admin-car-photos', 1440, 960);
+    await page.getByRole('button', { name: 'Approve photo' }).click();
+    await page.getByText('No photos are waiting.').waitFor();
+    await enter('owner', '/partner/vehicles');
+    await page.getByRole('button', { name: 'Add to this car' }).click();
+    await page.getByAltText(/Approved photo of Synthetic Sedan/).waitFor();
+    assert.equal((await Vehicle.findById(car)).vehiclePhotos.length, 1);
+
     assert.deepEqual(errors, []);
   } catch (e) {
     console.log((await page.locator('body').innerText().catch(() => '')).slice(-800));

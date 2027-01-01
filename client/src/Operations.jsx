@@ -2,34 +2,41 @@ import Help from './Help'
 import {Attachments} from './Controls'
 import {PartnerSettlements,DriverDeclaredWork,CancellationReviewAction} from './OwnerOpsPartner'
 import axios from 'axios'
-import {useState,useEffect,useId} from 'react'
+import {useState,useEffect,useId,useRef} from 'react'
 import {Link,Navigate,useLocation} from 'react-router-dom'
 import {useAuth} from './context/AuthContext'
 import {Button,Card,Field,Loader,Alert,Modal,Fare,useRead,useTask} from './customer/ui'
-import {command,count as plural,label,money,place,when,submit} from './customer/api'
+import {command,count as plural,label,money,place,when,submit,sendFile} from './customer/api'
 import {ArrowUpRight,Activity,BarChart3,Bell,BookOpen,CalendarDays,CarFront,CircleUser,Clock,FileText,HandCoins,History as HistoryIcon,LayoutGrid,LifeBuoy,PenLine,RefreshCw,Route,Users,Wallet} from 'lucide-react'
 import RouteMap from './customer/RouteMap'
 import PushAlerts from './customer/PushAlerts'
 import DashboardShell from './dashboard/DashboardShell'
 import './ops.css'
 
+// A car photo is sent, checked by staff, then added to the car by the partner.
 function Photo({v,refresh,enabled}){
- const {user}=useAuth(),task=useTask(),hint=useId()
+ const {user}=useAuth(),task=useTask(),hint=useId(),path='/partner/fleet/'+v._id+'/photos'
+ const {data,error,retry}=useRead(enabled?path:null),key=useRef()
  if(!enabled)return <fieldset disabled aria-describedby={hint} className="photo-panel"><legend>Vehicle photos</legend>
- <p id={hint}>Photo upload is disabled. Staged upload and moderation are not enabled, so no new photo can be submitted or approved here and nothing you select would be uploaded. Existing approved photos above stay as they are. Private document evidence is separate from public vehicle photos.</p>
- <label>Vehicle image<input type="file" accept="image/jpeg,image/png,image/webp" name="image"/></label>
+ <p id={hint}>Photo upload is not available yet, so nothing you select would be sent. Photos already approved stay as they are.</p>
+ <label>Vehicle image<input type="file" accept="image/jpeg,image/png,image/webp" name="file"/></label>
  <Button disabled>Upload for review (unavailable)</Button></fieldset>
- return <form className="photo-panel" aria-describedby={hint} onSubmit={e=>{
+ const waiting=data?.rows.filter(r=>['pending','approved','rejected'].includes(r.status)&&!r.expired)||[]
+ return <div className="photo-panel"><form aria-describedby={hint} onSubmit={e=>{
    e.preventDefault()
-   const form=new FormData(e.currentTarget)
-   task.run(async()=>{
-     const {data}=await axios.post('/api/partners/uploads/vehicle-image',form,{timeout:30000})
-     await command('/partner/fleet/'+v._id+'/photo',{expectedVersion:v.version,photo:data.url},user.id)
-     refresh()
-   })
- }}><p id={hint}>A submitted photo needs moderation approval before it is public. Attaching an approved photo returns this vehicle to pending approval.</p>
- <label>Vehicle image<input required type="file" accept="image/jpeg,image/png,image/webp" name="image"/></label>
- <Button type="submit" disabled={task.busy}>{task.busy?'Uploading…':'Upload for review'}</Button><Alert>{task.error}</Alert></form>
+   const form=e.currentTarget,body=new FormData(form)
+   // The same key is used again if this photo has to be sent twice.
+   key.current??=crypto.randomUUID()
+   task.run(async()=>{await sendFile(path+'/stage',body,key.current);key.current=null;form.reset();retry()})
+ }}><p id={hint}>Show the outside of the car in daylight, without people. Staff check each photo before customers can see it.</p>
+ <label>Vehicle photo, up to 10 MB<input required type="file" accept="image/jpeg,image/png,image/webp" name="file" onChange={()=>{key.current=null}}/></label>
+ <Button type="submit" disabled={task.busy}>{task.busy?'Uploading…':'Upload for review'}</Button></form>
+ <Alert>{error||task.error}</Alert>
+ {waiting.map(r=><div key={r._id}>{r.status!=='rejected'&&<img src={r.url} alt={'Photo of '+v.vehicleNumber+' sent '+when(r.createdAt)} width="140" loading="lazy"/>}
+ <p>{r.status==='pending'?'Waiting for review':r.status==='approved'?'Approved. Adding it sends this car back for approval, so it cannot be booked until staff approve it.':'Not accepted: '+r.moderationReason}</p>
+ {r.status==='pending'&&<button type="button" disabled={task.busy} onClick={()=>task.run(async()=>{await submit(path+'/'+r._id+'/withdraw',{});retry()})}>Withdraw photo</button>}
+ {r.status==='approved'&&<button type="button" disabled={task.busy} onClick={()=>task.run(async()=>{
+   await command('/partner/fleet/'+v._id+'/photo',{expectedVersion:v.version,photo:r._id},user.id);retry();refresh()})}>Add to this car</button>}</div>)}</div>
 }
 function Deadline({at}){
  const [now,set]=useState(Date.now)

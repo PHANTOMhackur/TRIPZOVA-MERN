@@ -1247,6 +1247,7 @@ export default function handler(req, res) {
         actor: user.id, target: seg.find(x => /^[a-f0-9]{24}$/.test(x)) || null, reason: body.reason || ''});
       ops.extra.audit = ops.extra.audit.slice(-10);
     }
+    if (sub === 'photos') return send(200, {rows: [], more: false, nextCursor: null, demo: true});
     if (sub === 'me') return send(200, {scopes: STAFF_SCOPES, staffUntil: staffUntil(), demo: true});
     if (sub === 'verify' && method === 'POST') {
       if (String(body.code || '') !== DEMO_MFA_CODE) {

@@ -1,7 +1,7 @@
 import {useState} from 'react'
 
 import {Alert,Card,Modal,useTask,useRead} from './customer/ui'
-import {submit,get,when,patch} from './customer/api'
+import {submit,sendFile,label,get,when,patch} from './customer/api'
 import {otp,otpReady,otpToken} from './customer/Auth'
 import {useAuth} from './context/AuthContext'
 
@@ -165,7 +165,7 @@ export function Attachments({type,target,staff=false}){
  return <details onToggle={e=>set(e.currentTarget.open)}><summary>Private attachments</summary>
  {open&&!data&&!error&&<p role="status">Loading attachments…</p>}
  {data&&!data.rows?.length&&<p role="status">No private attachments yet.</p>}
- {data?.rows.map(r=><div key={r._id}>{r.docType?r.docType+' · ':''}{r.status==='clean'?<a href={'/api/v2'+path+'/'+r._id}>Download PNG</a>:r.status} · {when(r.expiresAt)} / {r.decision}
+ {data?.rows.map(r=><div key={r._id}>{r.docType?r.docType+' · ':''}{r.status==='clean'?<a href={'/api/v2'+path+'/'+r._id}>Download</a>:r.status==='quarantine'?'Refused by the virus check':label(r.status)} · {when(r.expiresAt)} / {r.decision}
  {staff&&r.status==='clean'&&r.decision==='pending'&&<form onSubmit={e=>{
    e.preventDefault()
    const values=Object.fromEntries(new FormData(e.currentTarget))
@@ -176,13 +176,14 @@ export function Attachments({type,target,staff=false}){
  {!staff&&data&&(data.enabled?<form onSubmit={e=>{
    e.preventDefault()
    const body=new FormData(e.currentTarget)
-   task.run(async()=>{await submit(path,body);retry()})
+   const form=e.currentTarget
+   task.run(async()=>{await sendFile(path,body);form.reset();retry()})
  }}><label>Document type (declared by uploader){data?.requiredDocTypes?.length
    ?<select required name="docType">{data.requiredDocTypes.map(t=><option key={t} value={t}>{t}</option>)}</select>
    :<input required name="docType" maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]*" title="Letters, numbers, spaces, dots, underscores or hyphens"/>}</label>
   <p><small>Declaring a type does not verify the document; staff review decides.</small></p>
-  <label>PNG up to 2 MB<input type="file" required name="file" accept="image/png"/></label><button type="submit" disabled={task.busy}>{task.busy?'Attaching…':'Attach'}</button></form>
+  <label>Photo or PDF, up to 10 MB<input type="file" required name="file" accept="image/jpeg,image/png,application/pdf"/></label><button type="submit" disabled={task.busy}>{task.busy?'Checking for viruses, up to a minute…':'Attach'}</button></form>
  :<fieldset disabled><legend>Attach evidence</legend><p role="status">Secure uploads are disabled, so no file can be attached here and nothing you select would be uploaded. This stays off until an approved scanner, private storage and retention are configured.</p>
-  <label>PNG up to 2 MB<input type="file" name="file" accept="image/png"/></label><button type="button" disabled>Attach (unavailable)</button></fieldset>)}
+  <label>Photo or PDF, up to 10 MB<input type="file" name="file" accept="image/jpeg,image/png,application/pdf"/></label><button type="button" disabled>Attach (unavailable)</button></fieldset>)}
  <Alert>{error||task.error}</Alert>{error&&<button type="button" onClick={retry}>Retry attachments</button>}</details>
 }

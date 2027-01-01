@@ -9,10 +9,13 @@ const {transaction}=require('./transactions')
 // B5 PhotoStage producer + moderation backend, fail-closed.
 //
 // Producer adapter contract (injected by the host as
-// app.locals.photoStageProvider; server.js/app.js inject nothing, so in
-// every current deployment staging returns 503 PHOTO_UPLOAD_DISABLED and
-// creates nothing -- no live storage provider is wired or contacted here):
-//   stage({owner,vehicle,requestKey}) -> Promise<{url,expiresAt}>
+// app.locals.photoStageProvider; server.js injects Cloudinary,
+// services/vehiclePhotos.js, only on the live server once the owner allows it.
+// Otherwise staging returns 503 PHOTO_UPLOAD_DISABLED and creates nothing):
+//   needsFile: true when a multipart picture (field "file") is required
+//   prepare(file) -> Promise<{bytes}>, throws when it is not a picture
+//   remove({owner,vehicle,requestKey}) deletes a refused or withdrawn photo
+//   stage({owner,vehicle,requestKey,bytes?}) -> Promise<{url,expiresAt}>
 //     Must be idempotent per requestKey, must return a public photo URL on
 //     the already-approved host shape (res.cloudinary.com image upload, the
 //     same shape attach/public rendering accept) and a future expiry. Any
@@ -44,6 +47,11 @@ function provider(req){
 }
 const photosEnabled=req=>typeof req.app.locals.photoStageProvider?.stage==='function'
 
+const upload=require('multer')({limits:{fileSize:require('../services/images').MAX_BYTES,files:1,fields:0}}).single('file')
+// Best effort: a photo that stays behind was never shown to customers.
+const discard=(req,row)=>Promise.resolve(req.app.locals.photoStageProvider?.remove?.({owner:row.owner,vehicle:row.vehicle,requestKey:row.stageKey}))
+  .catch(()=>console.warn('{"event":"photo.remove-failed"}'))
+
 async function ownVehicle(req,vehicleId){
   authorize(req.user,['partner'])
   check(id(vehicleId))
@@ -59,9 +67,12 @@ async function ownVehicle(req,vehicleId){
 // any transaction; the stage row + audit are written in one transaction.
 // Idempotency-Key is required and bound to (owner,vehicle): a replay
 // returns the existing stage without calling the provider again.
-router.post('/partner/fleet/:id/photos/stage',authenticate,async(req,res)=>{
-  const adapter=provider(req)
-  const vehicle=await ownVehicle(req,req.params.id)
+router.post('/partner/fleet/:id/photos/stage',authenticate,async(req,res,next)=>{
+  provider(req)
+  req.vehicle=await ownVehicle(req,req.params.id)
+  upload(req,res,e=>next(e?Object.assign(Error(),{status:422,publicCode:e.code==='LIMIT_FILE_SIZE'?'FILE_TOO_LARGE':'INVALID_FILE'}):undefined))
+},async(req,res)=>{
+  const adapter=provider(req),vehicle=req.vehicle
   const key=req.get('Idempotency-Key')
   check(typeof key==='string'&&/^[\w:-]{8,128}$/.test(key),'INVALID_KEY')
   check(req.body&&Object.keys(req.body).length===0)
@@ -70,8 +81,12 @@ router.post('/partner/fleet/:id/photos/stage',authenticate,async(req,res)=>{
   const pending=await M.PhotoStage.countDocuments({owner:req.user._id,vehicle:vehicle._id,
     status:'pending',expiresAt:{$gt:new Date()}})
   check(pending<MAX_PENDING_PER_VEHICLE,'PHOTO_STAGE_LIMIT',409)
-  let staged
-  try{staged=await adapter.stage({owner:req.user._id,vehicle:vehicle._id,requestKey:key})}
+  let bytes,staged
+  if(adapter.needsFile){
+    check(req.file,'INVALID_FILE')
+    try{bytes=(await adapter.prepare(req.file)).bytes}catch{check(false,'INVALID_FILE')}
+  }
+  try{staged=await adapter.stage({owner:req.user._id,vehicle:vehicle._id,requestKey:key,...(bytes?{bytes}:{})})}
   catch{check(false,'PHOTO_UPLOAD_DISABLED',503)}
   const expiresAt=staged?.expiresAt instanceof Date?staged.expiresAt:new Date(staged?.expiresAt)
   check(typeof staged?.url==='string'&&PHOTO_URL.test(staged.url)&&
@@ -115,6 +130,7 @@ router.post('/partner/fleet/:id/photos/:stageId/withdraw',authenticate,async(req
       requestId:req.id}],{session})
     return updated
   })
+  await discard(req,row)
   res.json(view(row))
 })
 
@@ -151,6 +167,7 @@ router.post('/control/photos/:id/decision',authenticate,async(req,res)=>{
       target:String(updated._id),requestId:req.id}],{session})
     return updated
   })
+  if(decision==='rejected')await discard(req,row)
   res.json(view(row))
 })
 

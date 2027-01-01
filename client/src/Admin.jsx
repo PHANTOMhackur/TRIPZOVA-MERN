@@ -7,7 +7,7 @@ import {Conversation,Ticket} from './Help'
 import {Security,Settings,Decision,Attachments} from './Controls'
 import OwnerOpsAdmin,{OWNER_OPS_AREAS} from './OwnerOpsAdmin'
 import DashboardShell from './dashboard/DashboardShell'
-import {Activity,BadgeCheck,BarChart3,Bell,BookOpen,Building2,CalendarDays,CarFront,ClipboardList,Copy,EyeOff,FileText,Gavel,HandCoins,HeartPulse,History,KeyRound,LayoutGrid,LifeBuoy,ListChecks,Lock,MessageSquare,Receipt,Scale,ScrollText,Settings as SettingsIcon,ShieldAlert,Ticket as TicketIcon,Undo2,Users,Wallet} from 'lucide-react'
+import {Activity,BadgeCheck,BarChart3,Bell,BookOpen,Building2,CalendarDays,CarFront,ClipboardList,Copy,EyeOff,FileText,Gavel,HandCoins,HeartPulse,Image as ImageIcon,History,KeyRound,LayoutGrid,LifeBuoy,ListChecks,Lock,MessageSquare,Receipt,Scale,ScrollText,Settings as SettingsIcon,ShieldAlert,Ticket as TicketIcon,Undo2,Users,Wallet} from 'lucide-react'
 import './admin.css'
 
 const roles=['customer','partner','driver']
@@ -133,31 +133,47 @@ function View({name}){
  {['events','assignments','schedule'].includes(name)&&<label>{name==='schedule'?'Resource':'Booking'} ID<input name="related"/></label>}
  {name==='ledger'&&<a href={'/api/v2/control/ledger?csv=1&'+query}>Download applied filters (CSV)</a>}
  <button type="submit" className="primary">Apply</button></form>}
- {name==='fleet'&&<p role="status">Vehicle photo staging and moderation are not enabled (photosEnabled is off server-side); no photo can be staged, approved or attached from here. Approving a vehicle does not approve any photo.</p>}
+ {name==='fleet'&&<p role="status">Approving a vehicle does not approve new photos. Check those under Car photos.</p>}
  {name==='overview'&&<p>Dates apply to bookings and ledger entries. Other counts show current status.</p>}
  {error?<Card><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Card>:!data?<Loader/>:name==='settings'?<Settings key={data.revision} data={data} retry={retry}/>:name==='menu'?<Editor key={data.revision} data={data} retry={retry}/>:data.metrics?<Metrics metrics={data.metrics}/>:<>
  {!data.rows.length?<p role="status" className="empty-state">No records match. Adjust the filters or check back later.</p>:['support','safety'].includes(name)?data.rows.map(item=><Ticket key={item._id+item.version} staff item={item} refresh={retry}/>):<Table name={name} refresh={retry} rows={data.rows}/>}</>}
  <nav aria-label="Pagination" className="tools"><span role="status">Page {page}</span>{page>1&&<button type="button" onClick={()=>set(page-1)}>Previous</button>}{(data?.more||data?.history?.length===20)&&<button type="button" onClick={()=>set(page+1)}>Next</button>}</nav></>
 }
+// Car photos partners sent. Customers see none of them before approval here.
+function PhotoReview(){
+ const [after,go]=useState(''),{data,error,retry}=useRead('/control/photos'+(after?'?after='+after:'')),task=useTask()
+ return <><h1>Car photos</h1><p>Approve only clear photos of the car itself. Refuse photos that show people, documents, phone numbers or another company&apos;s logo.</p>
+ {error?<Card><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Card>:!data?<Loader/>:!data.rows.length?<p role="status" className="empty-state">No photos are waiting.</p>
+ :data.rows.map(r=><Card key={r._id}><img className="review-photo" src={r.url} alt={'Car photo sent '+when(r.createdAt)}/>
+ <p>Car <RecordId value={r.vehicle}/> · Partner <RecordId value={r.owner}/> · {when(r.createdAt)}</p>
+ {r.expired?<p>This photo expired. The partner can send it again.</p>:<form onSubmit={e=>{
+   e.preventDefault()
+   const reason=e.currentTarget.elements.reason.value,decision=e.nativeEvent.submitter.value
+   task.run(async()=>{await submit('/control/photos/'+r._id+'/decision',{decision,reason,expectedVersion:r.version});retry()})
+ }}><label>Reason (the partner sees this)<input required name="reason" maxLength={180}/></label>
+ <button type="submit" className="primary" value="approved" disabled={task.busy}>Approve photo</button> <button type="submit" value="rejected" disabled={task.busy}>Refuse photo</button></form>}</Card>)}
+ <Alert>{task.error}</Alert>
+ <nav aria-label="Pagination" className="tools">{after&&<button type="button" onClick={()=>go('')}>Newest</button>}{data?.more&&<button type="button" onClick={()=>go(data.nextCursor)}>Next</button>}</nav></>
+}
 const ADMIN_GROUPS=[
  ['Overview',['overview']],
- ['Operations',['approvals','drivers','fleet','schedule','bookings','events','assignments','branches','members','notices','documents','duplicates','jobs','health']],
+ ['Operations',['approvals','drivers','fleet','photos','schedule','bookings','events','assignments','branches','members','notices','documents','duplicates','jobs','health']],
  ['People & access',['accounts','staff','privacy','denials','audit']],
  ['Finance',['ledger','reconcile','commission-agreements','settlements','refund-reversal']],
  ['Support & safety',['support','safety','cancellation-reviews']],
  ['Content & launch',['menu','launch-invites','launch-metrics']],
  ['System',['settings']],
 ]
-const ADMIN_ICONS={overview:LayoutGrid,accounts:Users,approvals:BadgeCheck,drivers:KeyRound,fleet:CarFront,schedule:CalendarDays,bookings:BookOpen,events:Activity,assignments:ListChecks,ledger:Wallet,support:LifeBuoy,safety:ShieldAlert,menu:MessageSquare,jobs:Bell,audit:ScrollText,denials:Lock,privacy:EyeOff,staff:Users,settings:SettingsIcon,branches:Building2,members:Users,notices:Bell,documents:FileText,duplicates:Copy,health:HeartPulse,reconcile:Scale,'commission-agreements':Receipt,settlements:HandCoins,'refund-reversal':Undo2,'cancellation-reviews':Gavel,'launch-invites':TicketIcon,'launch-metrics':BarChart3}
+const ADMIN_ICONS={overview:LayoutGrid,accounts:Users,approvals:BadgeCheck,drivers:KeyRound,fleet:CarFront,photos:ImageIcon,schedule:CalendarDays,bookings:BookOpen,events:Activity,assignments:ListChecks,ledger:Wallet,support:LifeBuoy,safety:ShieldAlert,menu:MessageSquare,jobs:Bell,audit:ScrollText,denials:Lock,privacy:EyeOff,staff:Users,settings:SettingsIcon,branches:Building2,members:Users,notices:Bell,documents:FileText,duplicates:Copy,health:HeartPulse,reconcile:Scale,'commission-agreements':Receipt,settlements:HandCoins,'refund-reversal':Undo2,'cancellation-reviews':Gavel,'launch-invites':TicketIcon,'launch-metrics':BarChart3}
 export default function Admin(){
  const {user,logout}=useAuth(),path=useLocation().pathname.split('/')[2]?.replace('.html','')
  const {data,error}=useRead('/control/me')
  const scopes=data?.scopes||[]
- const areas={accounts:'access',privacy:'access',denials:'access',staff:'access',audit:'access',ledger:'finance',reconcile:'finance',menu:'content',support:'support',safety:'safety',settings:'settings',...Object.fromEntries(Object.entries(OWNER_OPS_AREAS).map(([n,a])=>[n,a.scope]))}
- const names=['overview','accounts','approvals','drivers','fleet','schedule','bookings','events','assignments','ledger','support','safety','menu','jobs','audit','denials','privacy','staff','settings','branches','members','notices','documents','duplicates','health','reconcile',...Object.keys(OWNER_OPS_AREAS)].filter(n=>scopes.includes(areas[n]||'operations')&&(n!=='overview'||scopes.includes('finance')))
+ const areas={accounts:'access',privacy:'access',denials:'access',staff:'access',audit:'access',ledger:'finance',reconcile:'finance',menu:'content',photos:'content',support:'support',safety:'safety',settings:'settings',...Object.fromEntries(Object.entries(OWNER_OPS_AREAS).map(([n,a])=>[n,a.scope]))}
+ const names=['overview','accounts','approvals','drivers','fleet','photos','schedule','bookings','events','assignments','ledger','support','safety','menu','jobs','audit','denials','privacy','staff','settings','branches','members','notices','documents','duplicates','health','reconcile',...Object.keys(OWNER_OPS_AREAS)].filter(n=>scopes.includes(areas[n]||'operations')&&(n!=='overview'||scopes.includes('finance')))
  const name=names.includes(path)?path:({users:'accounts',partners:'accounts',vehicles:'fleet',payments:'ledger',notifications:'jobs','partner-requests':'approvals','partner-earnings':'ledger'})[path]||'overview'
  const current=names.includes(name)?name:names[0]
- const titleOf=n=>n==='menu'?'Chatbot':OWNER_OPS_AREAS[n]?.title||label(n)
+ const titleOf=n=>n==='menu'?'Chatbot':n==='photos'?'Car photos':OWNER_OPS_AREAS[n]?.title||label(n)
  const grouped=new Set(ADMIN_GROUPS.flatMap(([,keys])=>keys))
  const groups=[...ADMIN_GROUPS.map(([title,keys])=>({title,items:keys.filter(k=>names.includes(k)).map(k=>({key:k,to:'/admin/'+k,label:titleOf(k),icon:ADMIN_ICONS[k]||ClipboardList}))})).filter(g=>g.items.length),
   ...(names.some(n=>!grouped.has(n))?[{title:'More',items:names.filter(n=>!grouped.has(n)).map(k=>({key:k,to:'/admin/'+k,label:titleOf(k),icon:ClipboardList}))}]:[])]
@@ -166,5 +182,5 @@ export default function Admin(){
   userLabel={[user?.firstName,user?.lastName].filter(Boolean).join(' ')||user?.email||'Admin'} userSub={user?.email||''}
   groups={groups} activeKey={current} bottomKeys={['overview','bookings','approvals','support'].filter(k=>names.includes(k))}
   onSignOut={logout}>
- <Verification/><Security/><Alert>{error}</Alert>{error&&!data?<Card><Alert>{error}</Alert><p>Staff permissions could not be loaded. Verify your staff code above, then reload.</p></Card>:names.length?(OWNER_OPS_AREAS[current]?<OwnerOpsAdmin key={current} name={current}/>:<View key={current} name={current}/>):data?<Alert>No active staff permissions.</Alert>:<Loader/>}</DashboardShell>
+ <Verification/><Security/><Alert>{error}</Alert>{error&&!data?<Card><Alert>{error}</Alert><p>Staff permissions could not be loaded. Verify your staff code above, then reload.</p></Card>:names.length?(OWNER_OPS_AREAS[current]?<OwnerOpsAdmin key={current} name={current}/>:current==='photos'?<PhotoReview/>:<View key={current} name={current}/>):data?<Alert>No active staff permissions.</Alert>:<Loader/>}</DashboardShell>
 }

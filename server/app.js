@@ -17,6 +17,7 @@ module.exports = function createApp(adapters={}) {
     app.locals.retentionSec=adapters.retentionSec
     app.locals.evidenceStore=adapters.evidenceStore
   }
+  if(adapters.photoStageProvider)app.locals.photoStageProvider=adapters.photoStageProvider
   if(process.env.TRIPZOVA_INVENTORY==='v2'){
     app.locals.bookingPolicy=require('./v2/pricing').policy(JSON.parse(process.env.TRIPZOVA_POLICY_JSON || '{}'));
   } else if(process.env.TRIPZOVA_INVENTORY && process.env.TRIPZOVA_INVENTORY!=='legacy')throw Error('Unknown inventory mode');

@@ -1,22 +1,22 @@
 const { v2: cloudinary } = require('cloudinary');
 
-function hasCloudinaryConfig() {
+function hasCloudinaryConfig(e = process.env) {
   return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-    process.env.CLOUDINARY_API_KEY &&
-    process.env.CLOUDINARY_API_SECRET
+    e.CLOUDINARY_CLOUD_NAME &&
+    e.CLOUDINARY_API_KEY &&
+    e.CLOUDINARY_API_SECRET
   );
 }
 
-function configureCloudinary() {
-  if (!hasCloudinaryConfig()) {
+function configureCloudinary(e = process.env) {
+  if (!hasCloudinaryConfig(e)) {
     return false;
   }
 
   cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
+    cloud_name: e.CLOUDINARY_CLOUD_NAME,
+    api_key: e.CLOUDINARY_API_KEY,
+    api_secret: e.CLOUDINARY_API_SECRET,
     secure: true
   });
 

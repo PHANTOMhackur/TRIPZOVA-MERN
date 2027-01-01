@@ -16,6 +16,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1200.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
     "cors": "^2.8.5",
@@ -30,10 +31,11 @@
     "otpauth": "^9.6.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
-    "pngjs": "^7.0.0"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "mongodb-memory-server-core": "^12.1.0",
-    "nodemon": "^3.1.10"
+    "nodemon": "^3.1.10",
+    "pngjs": "^7.0.0"
   }
 }

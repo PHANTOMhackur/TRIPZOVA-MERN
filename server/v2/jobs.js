@@ -1,6 +1,6 @@
 const {randomUUID}=require('node:crypto');
 const Booking=require('../models/Booking');
-const {Assignment,DriverProfile,Posting,Hold,Commitment,Outbox,Notification,BookingEvent,AuditLog,HelpCase,StaffAccess}=require('./models');
+const {Assignment,DriverProfile,Posting,Hold,Commitment,Outbox,Notification,BookingEvent,AuditLog,HelpCase,StaffAccess,Evidence}=require('./models');
 const {transaction}=require('./transactions');
 const {release,fence}=require('./inventory');
 const messages=require('../services/messages');
@@ -100,7 +100,25 @@ async function deliver(){
     }
   }
 }
-function start(){
+// Expired documents are removed from external storage. The default Mongo store
+// expires by itself. A file that could not be removed is tried again.
+async function purge(store,now=new Date()){
+  if(!store)return 0;
+  let count=0;
+  for(const row of await Evidence.find({status:{$in:['clean','quarantine']},expiresAt:{$lte:now}}).select('+storageKey').limit(50)){
+    try{
+      await store.remove(row.storageKey);
+      await transaction(async s=>{
+        const done=await Evidence.updateOne({_id:row._id,status:row.status},{$set:{status:'expired'}},{session:s});
+        if(!done.modifiedCount)return;
+        count++;
+        await AuditLog.create([{actor:'000000000000000000000000',target:String(row._id),action:'evidence.expired',requestId:randomUUID()}],{session:s});
+      });
+    }catch{console.warn('{"event":"evidence.purge-retry"}');}
+  }
+  return count;
+}
+function start({evidenceStore}={}){
   async function tick(){
     try{await expire();await escalate();await deliver();}catch{console.warn('{"event":"worker.retry"}');}
     setTimeout(tick,5000).unref();
@@ -110,7 +128,12 @@ function start(){
     try{await messages.sendDue();}catch{console.warn('{"event":"messages.retry"}');}
     setTimeout(send,5000).unref();
   }
+  async function clear(){
+    try{await purge(evidenceStore);}catch{console.warn('{"event":"evidence.purge-retry"}');}
+    setTimeout(clear,3600000).unref();
+  }
   tick();
   send();
+  if(evidenceStore)clear();
 }
-module.exports={start,expire,deliver,escalate};
+module.exports={start,expire,deliver,escalate,purge};

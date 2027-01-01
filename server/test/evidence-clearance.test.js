@@ -1,7 +1,7 @@
 // B3/D3 regression: per-required-type document clearance with fail-closed
 // unconfigured policy, audited exemptions, and the evidence scanner/store
 // adapter contract (disabled without a scanner, quarantine/scanner-down
-// never clean, PNG-only, quota, orphan cleanup, no public URL).
+// never clean, pictures and PDF only, quota, orphan cleanup, no public URL).
 // Fixture document types ("fixture-a"/"fixture-b") are test-only stand-ins;
 // no real document list is invented here or in code.
 const {test}=require('node:test');
@@ -288,14 +288,14 @@ test('B3/D3 evidence docType, clearance policy and scanner contract',{timeout:90
     assert.equal(blobs.size,blobCount);
   });
 
-  await t.test('non-PNG, wrong media type and oversize uploads are rejected',async()=>{
+  await t.test('unreadable, wrongly declared and oversize uploads are rejected',async()=>{
     const rev=await review('commercial','pending');
     app.locals.scanEvidence=async()=>'clean';
     assert.equal((await upload('applicant','evidence/review/'+rev.id,
       {bytes:Buffer.from('not a png at all, definitely not'),docType:'fixture-a'})).status,422);
     assert.equal((await upload('applicant','evidence/review/'+rev.id,
       {docType:'fixture-a',type:'image/jpeg'})).status,422);
-    const oversize=Buffer.concat([png(),Buffer.alloc(2*1024*1024)]);
+    const oversize=Buffer.concat([png(),Buffer.alloc(10*1024*1024)]);
     assert.equal((await upload('applicant','evidence/review/'+rev.id,
       {bytes:oversize,docType:'fixture-a'})).status,422);
     assert.equal(await M.Evidence.countDocuments({review:rev._id}),0);

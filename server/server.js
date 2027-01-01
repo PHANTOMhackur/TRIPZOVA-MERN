@@ -6,7 +6,8 @@ async function start() {
   if (process.env.NODE_ENV === 'production') {
     require('mongoose').set('autoIndex', false).set('autoCreate', false);
   }
-  const app = require('./app')(require('./services/messages').adapters());
+  const app = require('./app')({...require('./services/messages').adapters(),
+    ...require('./services/documents').adapters(),...require('./services/vehiclePhotos').adapters()});
   await require('./v2/routes').prepare(app);
   await require('./config/database')();
   const mongoose = require('mongoose');
@@ -18,7 +19,7 @@ async function start() {
   }
   app.locals.indexesReady = true;
   // Reservation reconciliation is never an implicit startup operation.
-  if(app.locals.bookingPolicy)require('./v2/jobs').start();
+  if(app.locals.bookingPolicy)require('./v2/jobs').start({evidenceStore:app.locals.evidenceStore});
   app.listen(process.env.PORT || 5000,'0.0.0.0');
 }
 if (require.main === module) start().catch(()=>{

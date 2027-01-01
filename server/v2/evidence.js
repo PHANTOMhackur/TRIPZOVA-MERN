@@ -1,5 +1,5 @@
 ﻿const router=require('express').Router()
-const {PNG}=require('pngjs')
+const images=require('../services/images')
 const {Evidence,EvidenceBlob,HelpCase,OperationsReview,AuditLog}=require('./models')
 const {authenticate}=require('./session')
 const {access}=require('./staff')
@@ -13,9 +13,9 @@ const {documentPolicy,requiredTypes,validDocType}=require('./clearance')
 // deletion (ownerPolicy.retentionUntil/deletionEligible); the injected
 // retentionSec still governs blob expiry until that is wired to records.
 // Uploads stay disabled (503 UPLOAD_DISABLED) until the
-// host injects both adapters via app.locals; server.js injects neither, so
-// production remains fail-closed until the owner picks a scanner/storage
-// provider and a retention period. No provider is wired here.
+// host injects both adapters via app.locals. server.js injects Amazon S3 and
+// GuardDuty (services/documents.js) only on the live server, once the owner
+// has set every key, a retention period and the allow switch.
 //   scanEvidence(bytes:Buffer) -> Promise<'clean'|anything else>
 //     Only the exact verdict 'clean' marks evidence clean. Any other verdict
 //     quarantines it (never downloadable, never counts for clearance). A
@@ -25,12 +25,12 @@ const {documentPolicy,requiredTypes,validDocType}=require('./clearance')
 //   evidenceStore (optional, default private Mongo blobs, no public URL):
 //     put(key,bytes,expiresAt,session), get(key)->bytes|null,
 //     remove(key,session?). put must be idempotent per key (transaction
-//     retries may repeat it), remove must be idempotent, and the store must
-//     expire blobs at expiresAt
-//     as the orphan backstop. A malformed store disables uploads (503).
+//     retries may repeat it) and remove must be idempotent. jobs.purge
+//     removes expired blobs; the store also needs its own age limit as the
+//     orphan backstop. A malformed store disables uploads (503).
 //   evidenceQuota (optional): {maxFiles?,maxBytes?} positive integers,
 //     enforced per owner over non-deleted evidence inside the upload
-//     transaction. Unset means no quota beyond the 2 MiB per-file cap;
+//     transaction. Unset means no quota beyond the 10 MB per-file cap;
 //     choosing quota values is an owner decision. Malformed quota fails
 //     closed (503) rather than being ignored.
 const privateMongo={
@@ -38,6 +38,19 @@ const privateMongo={
   get:async key=>(await EvidenceBlob.findOne({key,expiresAt:{$gt:new Date()}}).select('+bytes'))?.bytes,
   remove:(key,session)=>EvidenceBlob.deleteOne({key},{session})
 }
+// Pictures are re-encoded. A PDF is kept as sent (and always scanned), but not
+// if it is locked or can run or carry something else.
+async function accept(f){
+  check(f&&['image/jpeg','image/png','application/pdf'].includes(f.mimetype),'INVALID_FILE')
+  if(f.mimetype!=='application/pdf'){
+    try{return await images.clean(f.buffer,f.mimetype)}catch{check(false,'INVALID_FILE')}
+  }
+  const text=f.buffer.toString('latin1')
+  check(text.startsWith('%PDF-')&&text.slice(-2048).includes('%%EOF'),'INVALID_FILE')
+  check(!/\/(Encrypt|JavaScript|Launch|EmbeddedFiles?|RichMedia)\b/.test(text),'PDF_NOT_ALLOWED')
+  return {bytes:f.buffer,media:f.mimetype}
+}
+const EXTENSION={'image/jpeg':'jpg','image/png':'png','application/pdf':'pdf'}
 const storeOf=req=>req.app.locals.evidenceStore||privateMongo
 function adapters(req){
   const {scanEvidence,retentionSec,evidenceStore,evidenceQuota}=req.app.locals
@@ -50,7 +63,7 @@ function adapters(req){
     storeOk&&quotaOk,'UPLOAD_DISABLED',503)
   return {scanEvidence,retentionSec,evidenceQuota}
 }
-const upload=require('multer')({limits:{fileSize:2*1024*1024,files:1,fields:1,fieldSize:128}}).single('file')
+const upload=require('multer')({limits:{fileSize:images.MAX_BYTES,files:1,fields:1,fieldSize:128}}).single('file')
 router.use('/evidence',authenticate)
 async function subject(req){
   const {type,target}=req.params
@@ -68,7 +81,7 @@ const log=(req,action,target,session)=>AuditLog.create([{actor:req.user._id,acti
 router.get('/evidence/:type/:target',async(req,res)=>{
   const {filter,kind,review}=await subject(req)
   await log(req,'list',req.params.target)
-  const rows=await Evidence.find(filter).select('status decision expiresAt size docType').sort({_id:-1}).limit(51)
+  const rows=await Evidence.find(filter).select('status decision expiresAt size docType media').sort({_id:-1}).limit(51)
   res.json({enabled:Boolean(req.app.locals.scanEvidence&&req.app.locals.retentionSec),
     documentPolicyConfigured:review?requiredTypes(kind)!==null:Boolean(documentPolicy()),
     requiredDocTypes:review?requiredTypes(kind):null,
@@ -77,7 +90,7 @@ router.get('/evidence/:type/:target',async(req,res)=>{
 router.post('/evidence/:type/:target',async(req,res,next)=>{
   req.subject=await subject(req)
   adapters(req)
-  upload(req,res,e=>next(e?Object.assign(Error(),{status:422,publicCode:'INVALID_FILE'}):undefined))
+  upload(req,res,e=>next(e?Object.assign(Error(),{status:422,publicCode:e.code==='LIMIT_FILE_SIZE'?'FILE_TOO_LARGE':'INVALID_FILE'}):undefined))
 },async(req,res)=>{
   const {scanEvidence,retentionSec,evidenceQuota}=adapters(req)
   // B3: every upload declares its document type (multipart field docType, or
@@ -94,11 +107,7 @@ router.post('/evidence/:type/:target',async(req,res,next)=>{
     if(required?.length)
       check(required.includes(docType)||documentPolicy().vocabulary.includes(docType),'INVALID_DOCUMENT_TYPE')
   }
-  const f=req.file
-  check(f?.mimetype==='image/png'&&f.size>=33&&f.buffer.readUInt32BE(16)>0&&f.buffer.readUInt32BE(20)>0&&f.buffer.readUInt32BE(16)*f.buffer.readUInt32BE(20)<=4000000)
-  let bytes
-  try{bytes=PNG.sync.write(PNG.sync.read(f.buffer,{checkCRC:true}))}catch{check(false)}
-  check(bytes.length<=2097152)
+  const {bytes,media}=await accept(req.file)
   const evidenceStore=storeOf(req)
   // ClamAV adapter contract (ownerPolicy.scanEvidenceWith): only the exact
   // verdict 'clean' passes, anything else quarantines, scanner failure is
@@ -120,8 +129,9 @@ router.post('/evidence/:type/:target',async(req,res,next)=>{
           'EVIDENCE_QUOTA_EXCEEDED',409)
       }
       stored=true // a put that throws after writing still needs compensation
-      await evidenceStore.put(storageKey,bytes,expiresAt,session)
-      const [record]=await Evidence.create([{...req.subject.filter,owner:req.user._id,docType,storageKey,expiresAt,media:'image/png',size:bytes.length,status}],{session})
+      // A refused file is recorded but its bytes are never kept.
+      if(status==='clean')await evidenceStore.put(storageKey,bytes,expiresAt,session)
+      const [record]=await Evidence.create([{...req.subject.filter,owner:req.user._id,docType,storageKey,expiresAt,media,size:bytes.length,status}],{session})
       await log(req,'upload',record.id,session)
       return record
     })
@@ -144,7 +154,8 @@ router.get('/evidence/:type/:target/:id',async(req,res)=>{
   const bytes=await storeOf(req).get(row.storageKey)
   check(bytes,'NOT_FOUND',404)
   await log(req,'download',row.id)
-  res.attachment('evidence.png').type('image/png').send(bytes)
+  const media=EXTENSION[row.media]?row.media:'image/png'
+  res.set('Cache-Control','private, no-store').attachment('document.'+EXTENSION[media]).type(media).send(bytes)
 })
 router.patch('/evidence/:type/:target/:id',async(req,res)=>{
   check(req.user.role==='admin','FORBIDDEN',403)

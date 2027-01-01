@@ -130,3 +130,6 @@
 }
 @media(prefers-reduced-motion:reduce){.tz.control.dash *{transition:none!important;animation:none!important}}
 .control .cell-list{white-space:nowrap;word-break:normal}
+
+/* Car photo waiting for review */
+.review-photo{display:block;width:min(100%,480px);max-height:360px;object-fit:contain;border-radius:12px;background:#EEF7F4}

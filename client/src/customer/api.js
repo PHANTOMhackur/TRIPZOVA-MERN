@@ -26,6 +26,8 @@ export const get=async path=>(await api.get(path)).data
 export const patch=async(path,body)=>(await api.patch(path,body)).data
 export const submit=async(path,body)=>(await api.post(path,body)).data
 export const submitKey=async(path,body,key)=>(await api.post(path,body,{headers:{'Idempotency-Key':key}})).data
+// Files take longer: a phone photo on a slow network, then the virus check.
+export const sendFile=async(path,form,key)=>(await api.post(path,form,{timeout:120000,headers:key?{'Idempotency-Key':key}:{}})).data
 export const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:n%100?2:0}).format(n/100)
 export const when=s=>new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 // Category and model keys, such as compact-suv, as words.
@@ -46,6 +48,10 @@ export function message(e){
   if(!e.response)return e.message==='unknown'?'The server may have received this request. Retry to check it before continuing.':'Connection interrupted. Check your network and try again.'
   const {status,data}=e.response
   const known={EMAIL_CODE_INVALID:'That code is wrong or expired. Check it, or ask for a new one.',EMAIL_UNAVAILABLE:'We could not send the email right now. Please try again later.',
+    FILE_TOO_LARGE:'This file is bigger than 10 MB. Choose a smaller one.',INVALID_FILE:'This file could not be read. Choose a clear photo or a PDF.',
+    PDF_NOT_ALLOWED:'This PDF is locked or contains extras we cannot accept. Send a photo or an unlocked PDF.',
+    SCANNER_UNAVAILABLE:'The virus check did not finish, so nothing was saved. Please try again in a few minutes.',
+    PHOTO_STAGE_LIMIT:'Ten photos of this car are already waiting for review.',PHOTO_UPLOAD_DISABLED:'Photo upload is not available right now.',
     INVALID_PHONE:'Enter a valid 10-digit Indian mobile number.',PHONE_ALREADY_VERIFIED:'Your mobile number is already verified.'}[data?.code]
   if(known)return known
   if(data?.code==='OUTSIDE_SERVICE_AREA')return 'This operator does not cover every stop. Change your journey or choose another operator.'

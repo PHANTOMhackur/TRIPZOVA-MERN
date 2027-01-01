@@ -21,12 +21,16 @@
 //   upload       : (NODE_ENV=test || live()) && approved photo provider
 //                  injected by the app (req.app.locals.approvedPhotoProvider,
 //                  never set by server.js today, so uploads stay 503)
+//   documents    : live() && TRIPZOVA_ALLOW_DOCUMENT_UPLOAD=yes && every EVIDENCE_*
+//                  setting present (private documents, services/documents.js)
+//   photos       : live() && TRIPZOVA_ALLOW_PHOTO_UPLOAD=yes && CLOUDINARY_*
+//                  present (car photos, services/vehiclePhotos.js)
 //
 // No provider is enabled by this module; it only centralises the refusal.
 
 const isolation = require('../config/isolation');
 
-const PROVIDERS = ['mail-contact', 'mail-reset', 'mail-code', 'notify-mail', 'notify-sms', 'notify-push', 'otp', 'upload'];
+const PROVIDERS = ['mail-contact', 'mail-reset', 'mail-code', 'notify-mail', 'notify-sms', 'notify-push', 'otp', 'upload', 'documents', 'photos'];
 
 function disabled(provider, reason) {
   return { status: 'disabled', provider, reason };
@@ -67,6 +71,20 @@ function gate(provider, e = process.env, opts = {}) {
     case 'upload':
       if (!opts.approvedPhotoProvider) return disabled(provider, 'upload-not-approved');
       if (!isTest && !isLive) return disabled(provider, 'not-live');
+      return { status: 'enabled', provider };
+    case 'documents':
+      if (!isLive) return disabled(provider, 'not-live');
+      if (e.TRIPZOVA_ALLOW_DOCUMENT_UPLOAD !== 'yes') return disabled(provider, 'documents-not-allowed');
+      if (!e.EVIDENCE_S3_BUCKET || !e.EVIDENCE_S3_REGION || !e.EVIDENCE_S3_ACCESS_KEY_ID ||
+        !e.EVIDENCE_S3_SECRET_ACCESS_KEY || !/^[1-9]\d{0,3}$/.test(e.EVIDENCE_RETENTION_DAYS || '') ||
+        Number(e.EVIDENCE_RETENTION_DAYS) > 3650) return disabled(provider, 'documents-not-configured');
+      return { status: 'enabled', provider };
+    case 'photos':
+      if (!isLive) return disabled(provider, 'not-live');
+      if (e.TRIPZOVA_ALLOW_PHOTO_UPLOAD !== 'yes') return disabled(provider, 'photos-not-allowed');
+      if (!e.CLOUDINARY_CLOUD_NAME || !e.CLOUDINARY_API_KEY || !e.CLOUDINARY_API_SECRET) {
+        return disabled(provider, 'photos-not-configured');
+      }
       return { status: 'enabled', provider };
     default:
       return disabled(provider, 'unknown-provider');
