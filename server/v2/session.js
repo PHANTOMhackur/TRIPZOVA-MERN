@@ -3,6 +3,9 @@ const { Session, Membership, Branch } = require('./models');
 const { fail, digest, secret } = require('./core');
 const accessLife = 15 * 60000;
 const sessionLife = 7 * 86400000;
+// Owner choice: with TRIPZOVA_ADMIN_LOGIN=password an admin needs no staff code
+// and stays signed in for 30 days. Anything else keeps the code required.
+const passwordOnly = user => user.role === 'admin' && process.env.TRIPZOVA_ADMIN_LOGIN === 'password';
 function cookie(req, name) {
   return (req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith(name + '='))?.slice(name.length+1) || '';
 }
@@ -28,9 +31,10 @@ function credentials(remaining) {
 }
 async function issue(req,res,user,redirect=false) {
   active(user,user.authVersion);
-  const pair = credentials(sessionLife);
+  const life = passwordOnly(user) ? 30 * 86400000 : sessionLife;
+  const pair = credentials(life);
   await Session.create({ user:user._id, authVersion:user.authVersion,
-    ...pair.stored, expiresAt:new Date(Date.now()+sessionLife) });
+    ...pair.stored, expiresAt:new Date(Date.now()+life) });
   pair.send(req,res);
   if (redirect) return;
   // Non-secret compatibility marker for old page guards. Never accepted as a credential.
@@ -44,7 +48,7 @@ async function authenticate(req,res,next) {
   req.user = await User.findById(session.user).select('-password -resetPasswordToken -resetPasswordExpires');
   active(req.user,session.authVersion);
   req.sessionId=session._id;
-  req.staffUntil=session.staffUntil;
+  req.staffUntil=passwordOnly(req.user)?session.expiresAt:session.staffUntil;
   next();
 }
 // B6 refresh race choice (documented, deliberate): refresh tokens stay
@@ -84,4 +88,4 @@ async function branchAccess(user, branch, roles) {
   if (!await Branch.exists({_id:branch,status:'active'}) ||
       !await Membership.exists({user:user._id,branch,status:'active',roles:{$in:roles}})) fail(403,'FORBIDDEN');
 }
-module.exports = { authenticate, issue, logout, refresh, cookie, set, publicUser, allow, authorize, branchAccess };
+module.exports = { passwordOnly, authenticate, issue, logout, refresh, cookie, set, publicUser, allow, authorize, branchAccess };

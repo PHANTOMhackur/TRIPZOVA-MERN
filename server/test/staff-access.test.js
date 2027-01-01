@@ -143,4 +143,21 @@ test('B2 staff MFA elevation required for every scope read and write',{timeout:9
     assert.equal((await call('staff','control/verify',{code:confirmed.data.codes[0]})).status,200);
     assert.equal((await call('staff',reads.safety)).status,200);
   });
+
+  await t.test('password-only admin login is off unless the owner sets it, and keeps scopes',async()=>{
+    await M.Session.updateOne({_id:staff.session._id},{$unset:{staffUntil:1}});
+    assert.equal((await call('staff','control/me')).data.codeRequired,true);
+    for(const value of ['','yes'])
+      assert.equal((process.env.TRIPZOVA_ADMIN_LOGIN=value,await call('staff',reads.safety)).data.code,'STAFF_FACTOR_REQUIRED');
+    process.env.TRIPZOVA_ADMIN_LOGIN='password';
+    try{
+      assert.equal((await call('staff','control/me')).data.codeRequired,false);
+      assert.equal((await call('staff',reads.safety)).status,200);
+      await M.StaffAccess.updateOne({user:staff.user._id},{$set:{scopes:scopes.filter(s=>s!=='safety')}});
+      assert.equal((await call('staff',reads.safety)).data.code,'FORBIDDEN');
+      await M.StaffAccess.updateOne({user:staff.user._id},{$set:{scopes}});
+      assert.equal((await call('customer',reads.safety)).status,403);
+    }finally{delete process.env.TRIPZOVA_ADMIN_LOGIN}
+    assert.equal((await call('staff',reads.safety)).data.code,'STAFF_FACTOR_REQUIRED');
+  });
 });

@@ -154,6 +154,10 @@ Release by merging the work into `release/v2` (which keeps the production
    `npm ci && node scripts/check-indexes.js`. Left in place, every deploy would
    reset the admin's authenticator.
 
+On 1 January 2027 the owner chose admin sign-in by password only, for 30 days,
+after being told the risk: `TRIPZOVA_ADMIN_LOGIN=password` in Render. Delete that
+setting and redeploy to require the staff code again.
+
 While asleep, Render answers website requests with a 429 page, so the client
 sends the visitor to `https://api.tripzova.in/api/wake`, which starts the server
 and returns (`client/src/wake.js`). Checks by script also see 429 until someone

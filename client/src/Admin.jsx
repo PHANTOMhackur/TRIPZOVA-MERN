@@ -182,5 +182,5 @@ export default function Admin(){
   userLabel={[user?.firstName,user?.lastName].filter(Boolean).join(' ')||user?.email||'Admin'} userSub={user?.email||''}
   groups={groups} activeKey={current} bottomKeys={['overview','bookings','approvals','support'].filter(k=>names.includes(k))}
   onSignOut={logout}>
- <Verification/><Security/><Alert>{error}</Alert>{error&&!data?<Card><Alert>{error}</Alert><p>Staff permissions could not be loaded. Verify your staff code above, then reload.</p></Card>:names.length?(OWNER_OPS_AREAS[current]?<OwnerOpsAdmin key={current} name={current}/>:current==='photos'?<PhotoReview/>:<View key={current} name={current}/>):data?<Alert>No active staff permissions.</Alert>:<Loader/>}</DashboardShell>
+ {(error||data&&data.codeRequired!==false)&&<><Verification/><Security/></>}<Alert>{error}</Alert>{error&&!data?<Card><Alert>{error}</Alert><p>Staff permissions could not be loaded. Verify your staff code above, then reload.</p></Card>:names.length?(OWNER_OPS_AREAS[current]?<OwnerOpsAdmin key={current} name={current}/>:current==='photos'?<PhotoReview/>:<View key={current} name={current}/>):data?<Alert>No active staff permissions.</Alert>:<Loader/>}</DashboardShell>
 }

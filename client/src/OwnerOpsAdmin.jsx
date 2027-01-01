@@ -36,9 +36,8 @@ const idText=value=>value?String(value):'—'
 function Shell({title,scope,children,notice}){
   return <section className="owner-ops" aria-labelledby="owner-ops-title">
     <h1 id="owner-ops-title">{title}</h1>
-    <p className="oo-note">Scoped staff MFA verification is required for this area ({scope} scope).
-      Use “Verify for changes” above before reading or changing records; the server enforces the
-      scope and any refusal (for example 403) is shown below exactly as returned. Every change is audit-logged.</p>
+    <p className="oo-note">This area needs the {scope} staff permission. If a staff code box is shown above, verify
+      first. The server enforces the permission and any refusal (for example 403) is shown below exactly as returned. Every change is audit-logged.</p>
     <p role="status" aria-live="polite" className="oo-notice">{notice}</p>
     {children}
   </section>
