@@ -93,7 +93,7 @@ vice versa after switching back.
 ## Owner launch steps (Render, MongoDB, Vercel)
 
 Rehearsed locally by `server/test/cutover.test.js`, and on 1 January 2027 on a
-local copy of the live backup; never yet run against the live services. On that
+local copy of the live backup, before the live launch that day. On that
 copy no index was blocked, old records stayed unchanged, and existing customer,
 partner and admin passwords still worked. Old bookings and cars are not shown
 by V2: cars must be registered and approved again. All five open old bookings
@@ -135,8 +135,15 @@ dashboard and never commit them.
 ## Launching on Render's free plan
 
 The free plan has no Shell, so steps 3 and 5 run inside the build instead. A
-failed build leaves the old server running. Nothing here is approved yet:
-`docs/launch/policy.proposed.json` holds the proposed booking rules.
+failed build leaves the old server running. `docs/launch/policy.proposed.json`
+holds the booking rules.
+
+**Launched 1 January 2027** with the owner's approval of those rules, no
+bookable cars and the legal checks still open. Render and Vercel both follow
+`main`; the previous live version is commit `b61ae01`, with Build Command
+`npm install`. To go back, redeploy that commit on both, website first.
+Release by merging the work into `release/v2` (which keeps the production
+`client/vercel.json`) and pushing it to `main`.
 
 1. Add the settings of step 2 in Render. Keep them unapplied until the switch.
 2. For the first V2 deploy only, set the Build Command to:
@@ -146,6 +153,10 @@ failed build leaves the old server running. Nothing here is approved yet:
 3. Straight afterwards set the Build Command back to
    `npm ci && node scripts/check-indexes.js`. Left in place, every deploy would
    reset the admin's authenticator.
+
+On 1 January 2027 the owner chose admin sign-in by password only, for 30 days,
+after being told the risk: `TRIPZOVA_ADMIN_LOGIN=password` in Render. Delete that
+setting and redeploy to require the staff code again.
 
 While asleep, Render answers website requests with a 429 page, so the client
 sends the visitor to `https://api.tripzova.in/api/wake`, which starts the server

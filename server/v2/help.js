@@ -227,7 +227,7 @@ router.post('/help/cases/:id',update(false))
 router.use('/control',allow('admin'))
 router.get('/control/me',async(req,res)=>{
  const grant=await require('./models').StaffAccess.findOne({user:req.user._id}).select('scopes')
- res.json({scopes:grant?.scopes||[],staffUntil:req.staffUntil})
+ res.json({scopes:grant?.scopes||[],staffUntil:req.staffUntil,codeRequired:!require('./session').passwordOnly(req.user)})
 })
 router.post('/control/enroll',require('express-rate-limit')({windowMs:600000,max:10}),require('./staff').enroll)
 const {access,verify}=require('./staff')
