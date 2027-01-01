@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "create-admin": "node createAdmin.js",
-    "migrate": "node scripts/migrateDatabase.js"
+    "migrate": "node scripts/migrateDatabase.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

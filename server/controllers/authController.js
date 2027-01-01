@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const passport = require("../config/passport");
+const { signGoogleSignup, readGoogleSignup } = require("../services/googleSignup");
 
 
 /* =====================================================
@@ -513,8 +514,10 @@ const googleCallback =
 
                                 JSON.stringify({
 
+                                    // Signed proof, not the raw Google id. The page sends it
+                                    // back unchanged when the account is created.
                                     googleId:
-                                        user.googleId,
+                                        signGoogleSignup(user),
 
                                     email:
                                         user.email,
@@ -1532,15 +1535,6 @@ const createGoogleAccount =
         try {
 
             const {
-
-                googleId,
-
-                email,
-
-                firstName,
-
-                lastName,
-
                 phone,
 
                 city,
@@ -1552,6 +1546,38 @@ const createGoogleAccount =
                 msg91AccessToken
 
             } = req.body;
+
+            /* -----------------------------------------
+               GOOGLE IDENTITY
+
+               Only details this server signed after a
+               real Google login are used. Any email sent
+               by the browser is ignored.
+            ----------------------------------------- */
+
+            const identity =
+                readGoogleSignup(
+                    req.body.googleId
+                );
+
+            if (!identity) {
+
+                return res.status(401).json({
+                    message:
+                        "Your Google sign-up has expired. Please go back and choose Continue with Google again."
+                });
+            }
+
+            const { googleId, email } = identity;
+
+            // Google may not supply a name, so the typed one is the fallback.
+            const firstName =
+                identity.firstName ||
+                String(req.body.firstName || "");
+
+            const lastName =
+                identity.lastName ||
+                String(req.body.lastName || "");
 
 
             /* -----------------------------------------

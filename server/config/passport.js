@@ -26,6 +26,13 @@ passport.use(
                     );
                 }
 
+                // Google says so when an address has not been confirmed.
+                if (profile.emails[0].verified === false) {
+                    return done(
+                        new Error("Google email address is not verified")
+                    );
+                }
+
                 const existingUser =
                     await User.findOne({ email });
 
