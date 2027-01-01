@@ -62,7 +62,7 @@ function verify(e = process.env) {
   if (!['development', 'staging'].includes(mode) || e.TRIPZOVA_DEPLOYMENT !== mode ||
     !new RegExp('^mongodb://127\\.0\\.0\\.1:[0-9]{1,5}/tripzova_' + localDb + '$').test(e.MONGO_URI) ||
     !e.CLIENT_URL?.split(',').every(x => /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(x)) ||
-    Object.keys(e).some(k => e[k] && /^(GOOGLE_|MSG91_|SMTP_|BREVO_|CLOUDINARY_|ROUTES_API)/.test(k))) {
+    Object.keys(e).some(k => e[k] && /^(GOOGLE_|MSG91_|SMTP_|BREVO_|VAPID_|CLOUDINARY_|ROUTES_API)/.test(k))) {
     throw Error('Isolated environment required');
   }
 }

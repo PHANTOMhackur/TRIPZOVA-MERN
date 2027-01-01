@@ -57,7 +57,7 @@ function passenger(x,u){
   if(other)check(validText(x.passengerName)&&typeof x.passengerPhone==='string'&&/^91[6-9]\d{9}$/.test(x.passengerPhone)&&x.contactConsent==='yes')
   else check(!x.passengerName&&!x.passengerPhone)
   return {owner:u._id,other,name:other?x.passengerName.trim():[u.firstName,u.lastName].join(' '),
-    phone:other?x.passengerPhone:u.phoneVerified?u.phone:undefined,consentAt:other?new Date():undefined,
+    phone:other?x.passengerPhone:u.phoneVerified?u.phone:u.contactPhone||undefined,consentAt:other?new Date():undefined,
     requirements:x.requirements,instructions:x.instructions,notes:x.notes}
 }
 function tourFields(x){

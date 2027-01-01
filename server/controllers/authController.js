@@ -3,7 +3,10 @@ const passport = require('../config/passport');
 const User = require('../models/User');
 const { Challenge } = require('../v2/models');
 const { fail, secret, digest } = require('../v2/core');
-const { issue, cookie, set } = require('../v2/session');
+const { issue, cookie, set, publicUser } = require('../v2/session');
+const { randomInt } = require('node:crypto');
+const providers = require('../services/providers');
+const { sendMail, mailConfigured } = require('../services/emailService');
 const lifetime = 5 * 60000;
 const invalid = () => fail(401,'INVALID_CREDENTIALS');
 function phone(value) {
@@ -46,8 +49,43 @@ async function verifyPhoneOTP(req,res) {
 function validatePassword(password) {
   if (password.length < 8 || Buffer.byteLength(password)>72) fail(422,'INVALID_PASSWORD_LENGTH');
 }
+// Free sign-up for customers: a six-digit code by email. The code only works
+// in the browser that asked for it, five tries at most.
+const emailCodes = (e=process.env) => providers.enabled('mail-code',e) && mailConfigured(e);
+const emailProof = (nonce,email,code) => digest('email-code:'+nonce+':'+email+':'+code);
+async function sendEmailCode(req,res) {
+  const email = req.body.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(422,'INVALID_IDENTITY');
+  if (!emailCodes()) fail(503,'EMAIL_UNAVAILABLE');
+  const nonce = secret(), code = String(randomInt(1000000)).padStart(6,'0');
+  await Challenge.create({purpose:'email-signup',digest:digest(nonce),callbackProof:emailProof(nonce,email,code),
+    attempts:0,expiresAt:new Date(Date.now()+2*lifetime)});
+  // The reply is the same either way; only the inbox owner learns of an account.
+  const known = await User.exists({email});
+  const result = await providers.dispatch('mail-code',()=>sendMail('mail-code',known
+    ?{to:email,subject:'You already have a TRIPZOVA account',text:'Someone tried to create a TRIPZOVA account with this email, but you already have one. Sign in, or use "Forgot password" on the sign-in page. If this was not you, ignore this email.'}
+    :{to:email,subject:code+' is your TRIPZOVA code',text:'Your TRIPZOVA sign-up code is '+code+'. It works for 10 minutes. If you did not ask for it, ignore this email.'}));
+  if (result.status !== 'sent' || !result.result.sent) fail(503,'EMAIL_UNAVAILABLE');
+  set(req,res,'tz_email',nonce,2*lifetime);
+  res.json({message:'We sent a code to your email. Check the spam folder too.'});
+}
+async function checkEmailCode(req,res,email,code) {
+  const nonce = cookie(req,'tz_email'), live = {purpose:'email-signup',digest:digest(nonce),consumedAt:null,expiresAt:{$gt:new Date()}};
+  const row = nonce && /^\d{6}$/.test(code||'') && await Challenge.findOneAndUpdate({...live,attempts:{$lt:5}},{$inc:{attempts:1}});
+  if (!row || row.callbackProof !== emailProof(nonce,email,code)) fail(422,'EMAIL_CODE_INVALID');
+  if (!(await Challenge.updateOne(live,{$set:{consumedAt:new Date()}})).modifiedCount) fail(422,'EMAIL_CODE_INVALID');
+  set(req,res,'tz_email','',0);
+}
+// A signed-in person verifies their own mobile later (needed to become a driver).
+async function attachPhone(req,res) {
+  const number = await verifyPhone(req.body.msg91AccessToken,req.body.phone,'attach');
+  const user = await User.findOneAndUpdate({_id:req.user._id,accountStatus:'active',phoneVerified:{$ne:true}},
+    {$set:{phone:number,phoneVerified:true},$unset:{contactPhone:1}},{returnDocument:'after'});
+  if (!user) fail(409,'PHONE_ALREADY_VERIFIED');
+  res.json({success:true,user:publicUser(user)});
+}
 async function register(req,res,google=false) {
-  const {role='customer',city,address,password,msg91AccessToken} = req.body;
+  const {role='customer',city,address,password,msg91AccessToken,emailCode} = req.body;
   if (!['customer','traveller','partner'].includes(role)) fail(403,'FORBIDDEN');
   if (role === 'partner' && (!city || !address)) fail(422,'PARTNER_ADDRESS_REQUIRED');
   let identity;
@@ -64,14 +102,20 @@ async function register(req,res,google=false) {
   }
   if (!identity.firstName || !identity.lastName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity.email) ||
       /[<>]/.test(identity.firstName+identity.lastName+identity.email)) fail(422,'INVALID_IDENTITY');
-  const verified = await verifyPhone(msg91AccessToken,req.body.phone,'registration');
+  // Customers may prove an email instead of a mobile: by code, or by Google,
+  // which has already checked it. Partners always verify their mobile.
+  const free = !msg91AccessToken;
+  if (free && role === 'partner') fail(422,'PHONE_VERIFICATION_REQUIRED');
+  if (free && !/^(\+?91)?[6-9]\d{9}$/.test(req.body.phone)) fail(422,'INVALID_PHONE');
+  if (free && !google) await checkEmailCode(req,res,identity.email,emailCode);
+  const number = free ? phone(req.body.phone) : await verifyPhone(msg91AccessToken,req.body.phone,'registration');
   if (google) {
     const consumed = await Challenge.updateOne({purpose:'signup',digest:digest(cookie(req,'tz_signup')),
       consumedAt:null,expiresAt:{$gt:new Date()}},{$set:{consumedAt:new Date()}});
     if (!consumed.matchedCount) invalid();
     set(req,res,'tz_signup','',0);
   }
-  const user = await User.create({...identity,role,city,address,phone:verified,phoneVerified:true,
+  const user = await User.create({...identity,role,city,address,...(free?{contactPhone:number}:{phone:number,phoneVerified:true}),
     partnerStatus:role==='partner'?'pending':'not_applicable',authProvider:google?'google':'local',
     password:google?undefined:await bcrypt.hash(password,12)});
   return issue(req,res,user);
@@ -140,4 +184,4 @@ async function finish(req,res) {
   set(req,res,'tz_signup',nonce,lifetime);
   res.redirect(origin+'/google-account-type');
 }
-module.exports = { loginUser,loginWithPhoneOTP,verifyPhoneOTP,register,validatePassword,googleAuth:page(googleAuth),googleCallback:page(googleCallback),finish:page(finish) };
+module.exports = { emailCodes,sendEmailCode,attachPhone,loginUser,loginWithPhoneOTP,verifyPhoneOTP,register,validatePassword,googleAuth:page(googleAuth),googleCallback:page(googleCallback),finish:page(finish) };

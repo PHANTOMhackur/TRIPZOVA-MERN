@@ -178,7 +178,7 @@ function demoGuard(env = {}) {
   }
   if (env.VERCEL_ENV) reasons.push('VERCEL_ENV is set; demo seed is local-only');
   const providerKeys = Object.keys(env).filter(k => env[k] &&
-    /^(GOOGLE_|MSG91_|SMTP_|BREVO_|CLOUDINARY_|ROUTES_API)/.test(k));
+    /^(GOOGLE_|MSG91_|SMTP_|BREVO_|VAPID_|CLOUDINARY_|ROUTES_API)/.test(k));
   if (providerKeys.length) {
     reasons.push('provider env vars present (' + providerKeys.join(', ') +
       '); unset them — the local isolation shape forbids outbound providers');

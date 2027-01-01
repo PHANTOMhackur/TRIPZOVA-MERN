@@ -29,7 +29,7 @@ before(async()=>{
   replica=await MongoMemoryReplSet.create({replSet:{count:1,ip:'127.0.0.1'}})
   await mongoose.connect(replica.getUri('tripzova_messages'))
   M=require('../v2/models');Booking=require('../models/Booking');User=require('../models/User');require('../models/Vehicle')
-  await Promise.all([M.Delivery,M.CustomerPrefs,M.DriverProfile].map(m=>m.init()))
+  await Promise.all([M.PushDevice,M.Delivery,M.CustomerPrefs,M.DriverProfile].map(m=>m.init()))
   ;[customer,partner,booking]=[oid(),oid(),oid()]
   await User.collection.insertMany([
     {_id:customer,email:'rider@mail.in',phone:'919876543210',phoneVerified:true,accountStatus:'active',googleId:'a'},
@@ -42,7 +42,7 @@ after(async()=>{await mongoose.disconnect();await replica?.stop()})
 test('nothing is queued or sent outside an identified live server with the allow flags',async()=>{
   for(const e of [{...LIVE,NODE_ENV:'development'},{...LIVE,NODE_ENV:'test'},{...LIVE,TRIPZOVA_DEPLOYMENT_IDENTITY:''},
     {...LIVE,TRIPZOVA_ALLOW_MAIL:'',TRIPZOVA_ALLOW_SMS:''}]){
-    assert.deepEqual(messages.channels(e),{email:false,sms:false})
+    assert.deepEqual(messages.channels(e),{email:false,sms:false,push:false})
     await queue('/bookings',[customer],undefined,e)
     assert.equal(await send({},e),0);assert.equal(calls.length,0)
   }
@@ -102,4 +102,32 @@ test('only known events produce messages; PINs are never written; SMS values fit
       if(m.sms)for(const v of Object.values(m.sms)){assert.ok(v.length<=30,v);assert.match(v,/^[\x20-\x7e]+$/,v);texts++}
     }
   assert.ok(texts>20)
+})
+
+test('phone alerts: only real push services, signed request without content, dead devices removed',async t=>{
+  const push=require('../v2/push'),crypto=require('node:crypto')
+  for(const bad of ['http://fcm.googleapis.com/x','https://fcm.googleapis.com.evil.invalid/x','https://127.0.0.1/x','https://fcm.googleapis.com:8443/x','https://a@fcm.googleapis.com/x','https://evilpush.apple.com/x',null])
+    assert.equal(push.validEndpoint(bad),false,String(bad))
+  for(const good of ['https://fcm.googleapis.com/fcm/send/a','https://updates.push.services.mozilla.com/wpush/v2/a','https://web.push.apple.com/a','https://wns2-pn1p.notify.windows.com/w/?token=a'])
+    assert.equal(push.validEndpoint(good),true,good)
+  const out=require('node:child_process').execFileSync(process.execPath,[require.resolve('../scripts/make-push-keys')],{encoding:'utf8'})
+  const keys=Object.fromEntries(out.trim().split('\n').map(l=>l.trim().split('=')))
+  const e={...LIVE,TRIPZOVA_ALLOW_MAIL:'',TRIPZOVA_ALLOW_SMS:'',...keys}
+  assert.deepEqual(messages.channels(e),{email:false,sms:false,push:true})
+  await queue('/bookings/'+booking+'/arrive',[partner],undefined,e) // no device: nothing owed
+  assert.equal(await M.Delivery.countDocuments({channel:'push'}),0)
+  const device=endpoint=>M.PushDevice.create({user:customer,endpoint,digest:require('../v2/core').digest(endpoint)})
+  await device('https://fcm.googleapis.com/fcm/send/live');await device('https://fcm.googleapis.com/fcm/send/gone')
+  const event=await queue('/bookings/'+booking+'/arrive',[customer],undefined,e)
+  const seen=[]
+  await messages.sendDue(e,{fetchImpl:async(url,o)=>{seen.push([url,o]);return new Response(null,{status:url.endsWith('gone')?410:201})}})
+  assert.equal(seen.length,2);assert.equal(seen[0][1].body,undefined)
+  const [,jwt,k]=/^vapid t=(.+), k=(.+)$/.exec(seen[0][1].headers.Authorization);assert.equal(k,keys.VAPID_PUBLIC_KEY)
+  const [h,p,s]=jwt.split('.'),pub=Buffer.from(k,'base64url')
+  const key=crypto.createPublicKey({format:'jwk',key:{kty:'EC',crv:'P-256',x:pub.subarray(1,33).toString('base64url'),y:pub.subarray(33).toString('base64url')}})
+  assert.ok(crypto.verify('sha256',Buffer.from(h+'.'+p),{key,dsaEncoding:'ieee-p1363'},Buffer.from(s,'base64url')))
+  assert.equal(JSON.parse(Buffer.from(p,'base64url')).aud,'https://fcm.googleapis.com')
+  const row=await M.Delivery.findOne({event});assert.equal(row.status,'sent')
+  assert.equal(await M.PushDevice.countDocuments(),1)
+  const job=await messages.build(row.toObject(),'');assert.equal(job.message.url,'/trips/'+booking);assert.match(job.message.title,/driver has arrived/)
 })

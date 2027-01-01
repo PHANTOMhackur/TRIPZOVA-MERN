@@ -37,7 +37,7 @@ export default defineConfig({
     cpSync('public/travel',dir+'/travel',{recursive:true});
     // Photos for the preview's sample fleet never ship to production.
     if(vercelEnv!=='production'&&deployTarget!=='production')cpSync('public/cars',dir+'/cars',{recursive:true});
-    for(const f of ['logo.svg','logo-mark.svg','favicon.svg','logo-dark.svg','logo-compact.svg','app-icon.svg'])cpSync('public/'+f,dir+'/'+f)
+    for(const f of ['logo.svg','logo-mark.svg','favicon.svg','logo-dark.svg','logo-compact.svg','app-icon.svg','sw.js','site.webmanifest'])cpSync('public/'+f,dir+'/'+f)
   }}],
   server: {
     port: 5173,

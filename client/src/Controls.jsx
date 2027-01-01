@@ -2,6 +2,7 @@ import {useState} from 'react'
 
 import {Alert,Card,Modal,useTask,useRead} from './customer/ui'
 import {submit,get,when,patch} from './customer/api'
+import {otp,otpReady,otpToken} from './customer/Auth'
 import {useAuth} from './context/AuthContext'
 
 export function Security(){
@@ -119,6 +120,24 @@ function ContactChange(){
  {pending&&<label>Verification code<input required name="code" autoComplete="one-time-code"/></label>}
  <button type="submit" disabled={task.busy}>{pending?'Confirm and sign out':'Send verification code'}</button><Alert>{task.error}</Alert></form></details>
 }
+// Free sign-ups start with an unverified number. Verifying it unlocks mobile
+// sign-in, booking SMS and becoming a driver.
+function VerifyPhone(){
+ const {user,refreshAuth}=useAuth(),task=useTask(),[sent,set]=useState('')
+ if(user.phoneVerified!==false||!otpReady)return null
+ return <details><summary>Verify your mobile number</summary><form onSubmit={e=>{
+   e.preventDefault()
+   const f=Object.fromEntries(new FormData(e.currentTarget)),phone='91'+f.phone.replace(/^\+?91(?=\d{10}$)/,'')
+   task.run(async()=>{
+     if(!sent){await otp('sendOtp',phone);set(phone);return}
+     await submit('/auth/verify-phone',{phone:sent,msg91AccessToken:otpToken(await otp('verifyOtp',f.code))})
+     await refreshAuth()
+   })
+ }}>
+ <label>Mobile number<input required name="phone" type="tel" readOnly={Boolean(sent)} defaultValue={user.contactPhone} pattern="([+]?91)?[6-9][0-9]{9}"/></label><div id="msg91-captcha"/>
+ {sent&&<label>Verification code<input required name="code" autoComplete="one-time-code" inputMode="numeric"/></label>}
+ <button type="submit" disabled={task.busy}>{sent?'Verify number':'Send code'}</button><Alert>{task.error}</Alert></form></details>
+}
 export function Profile(){
  const {user,refreshAuth}=useAuth(),task=useTask(),{data,retry}=useRead('/privacy'),[saved,set]=useState('')
  return <><form onSubmit={e=>{
@@ -128,6 +147,7 @@ export function Profile(){
  }}>
  {['firstName','lastName','city','address'].map(k=><label key={k}>{({firstName:'First name',lastName:'Last name',city:'City',address:'Address'})[k]}<input name={k} autoComplete={({firstName:'given-name',lastName:'family-name',city:'address-level2',address:'street-address'})[k]} required={k.endsWith('Name')} defaultValue={user[k]} maxLength={180}/></label>)}
  <button type="submit" disabled={task.busy}>{task.busy?'Saving…':'Save profile'}</button><p role="status" aria-live="polite">{saved}</p></form>
+ <VerifyPhone/>
  <ContactChange/>
  {!data&&<p role="status">Loading privacy choices…</p>}{data&&<form onSubmit={e=>{
   e.preventDefault()

@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "create-admin": "node createAdmin.js",
+    "push:keys": "node scripts/make-push-keys.js",
     "check:providers": "node scripts/check-providers.js",
     "demo:seed": "node scripts/demo-seed.js",
     "migrate": "node scripts/migrateDatabase.js",

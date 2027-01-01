@@ -8,6 +8,7 @@ const groups={'Upcoming':['requested','confirmed','assigned'],'Active':['arrived
 import {AccountLinks,NoticePrefs,Records} from './Records'
 import {RoutePreview} from './Journey'
 import RouteMap from './RouteMap'
+import PushAlerts from './PushAlerts'
 import {Profile} from '../Controls'
 function List({notifications}){
   const [after,page]=useState(''),[filter,select]=useState('All'),[unreadOnly,setUnread]=useState(false),task=useTask()
@@ -17,7 +18,7 @@ function List({notifications}){
   const rows=data?.items
   const mark=(path)=>task.run(async()=>{await submit(path,{});retry()})
   return <Workspace title={notifications?'Notifications':'My trips'} side={<Summary className="summary-late"><h2>Going somewhere?</h2><Link to="/" className="primary">Plan another trip</Link><Link to="/contact">Contact support</Link></Summary>}>
-    {notifications&&<NoticePrefs/>}
+    {notifications&&<><NoticePrefs/><PushAlerts/></>}
     {notifications&&data&&<Card><p role="status" aria-live="polite">{data.unreadCount} unread notification{data.unreadCount===1?'':'s'}.</p>
     <div className="inline"><button type="button" aria-pressed={unreadOnly} onClick={()=>{setUnread(!unreadOnly);page('')}}>{unreadOnly?'Show all':'Show unread only'}</button>
     <button type="button" disabled={task.busy||!data.unreadCount} onClick={()=>mark('/notifications/read-all')}>Mark all as read</button></div>
@@ -79,6 +80,7 @@ function Detail({id,statusOnly=false}){
     <Card><h2>{j.fromLabel||j.from} &rarr; {j.toLabel||j.to}</h2><p>{when(j.pickupAt)} {j.returnAt&&' · Return '+when(j.returnAt)}</p><p>{t.bookedVehicle?.vehicleName} · {j.riders} {j.riders===1?'rider':'riders'} · {j.bags} {j.bags===1?'bag':'bags'}</p><PaymentStatus trip={t}/></Card>
     <RouteMap journey={j}/>
     <Actions trip={t} retry={retry}/>
+    {['requested','confirmed','assigned'].includes(t.state)&&<PushAlerts quiet/>}
     <PaymentDemo trip={t} retryTrip={retry}/>
     <Card>{t.quote.tour&&<h2>{t.quote.tour.title}</h2>}<RoutePreview legs={t.quote.legs}/><Fare quote={t.quote}/></Card><Card><h2>Trip timeline</h2>{t.events.map(e=><div className="line row" key={e.sequence}>{label(e.type)}<small>{when(e.createdAt)}</small></div>)}</Card>
     <Records trip={t}/>

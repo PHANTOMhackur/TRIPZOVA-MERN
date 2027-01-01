@@ -259,3 +259,50 @@ test('Google sign-in problems return a person to the login page with a reason',a
   const single=passport.googleIdentity({id:'1',displayName:'Ismail',name:{givenName:'Ismail'},emails:[{value:'A@b.in',verified:true}]});
   assert.equal(single.lastName,'Ismail');assert.equal(single.email,'a@b.in');
 });
+
+test('free customer sign-up: emailed code, bound to the browser, limited tries; number stays unverified',async t=>{
+  const sent=[];
+  t.mock.method(require('nodemailer'),'createTransport',()=>({async sendMail(m){sent.push(m);}}));
+  Object.assign(process.env,{SMTP_HOST:'fixture.invalid',SMTP_USER:'fixture',SMTP_PASS:secret(),SMTP_FROM:'test@example.invalid'});
+  t.after(()=>{for(const k of ['SMTP_HOST','SMTP_USER','SMTP_PASS','SMTP_FROM'])delete process.env[k];});
+  assert.equal((await (await request('/v2/capabilities')).json()).emailCodes,true);
+  const ask=async email=>{const r=await request('/auth/email-code',{email});assert.equal(r.status,200);return [cookies(r),(await r.json()).message,sent.at(-1)];};
+  const email='free@example.invalid';
+  const form={firstName:'Free',lastName:'Rider',email,password:'valid-test-password',phone:'919812345678'};
+  const [jar,reply,mail]=await ask(email),code=/\d{6}/.exec(mail.subject)[0];
+  const [,known,notice]=await ask(credentials.email);
+  assert.equal(known,reply);assert.doesNotMatch(notice.subject+notice.text,/\d{6}/);
+  const join=(body,cookie=jar)=>request('/auth/register',{...form,...body},cookie);
+  assert.equal((await join({})).status,422);
+  assert.equal((await join({emailCode:code},'')).status,422);                       // another browser
+  assert.equal((await join({emailCode:code,email:'other@example.invalid'})).status,422); // another address
+  assert.equal((await join({emailCode:code,role:'partner',city:'Surat',address:'A'})).status,422);
+  assert.equal((await join({emailCode:code,role:'admin'})).status,403);
+  const done=await join({emailCode:code});assert.equal(done.status,200);
+  const made=await User.findOne({email});
+  assert.equal(made.phone,undefined);assert.equal(made.phoneVerified,false);assert.equal(made.contactPhone,'919812345678');
+  assert.equal((await join({emailCode:code,email})).status,422);                    // single use
+  // Five wrong guesses close the code, even for the right answer.
+  const [jar2,,mail2]=await ask('guess@example.invalid'),right=/\d{6}/.exec(mail2.subject)[0],wrong=right==='000000'?'111111':'000000';
+  for(let i=0;i<5;i++)assert.equal((await join({email:'guess@example.invalid',emailCode:wrong},jar2)).status,422);
+  assert.equal((await join({email:'guess@example.invalid',emailCode:right},jar2)).status,422);
+  // Google customer: no SMS. Google partner: still needs it.
+  const signup=async id=>{const n=secret();await Challenge.create({purpose:'signup',digest:digest(n),identity:{googleId:id,email:id+'@example.invalid',firstName:'G',lastName:'U'},expiresAt:new Date(Date.now()+60000)});return 'tz_signup='+n;};
+  const jar3=await signup('gfree');
+  assert.equal((await request('/auth/google/complete',{phone:form.phone,role:'partner',city:'Surat',address:'A'},jar3)).status,422);
+  const google=await request('/auth/google/complete',{phone:form.phone},jar3);assert.equal(google.status,200);
+  assert.equal((await User.findOne({googleId:'gfree'})).contactPhone,form.phone);
+  // Later the person verifies the number with an SMS code.
+  const original=global.fetch;process.env.MSG91_AUTHKEY='fixture';t.after(()=>{delete process.env.MSG91_AUTHKEY;});
+  t.mock.method(global,'fetch',(url,o)=>String(url).startsWith(base+'/')?original(url,o):Promise.resolve(Response.json({type:'success',message:form.phone})));
+  const verify=await request('/auth/verify-phone',{phone:form.phone,msg91AccessToken:secret()},cookies(done));
+  assert.equal(verify.status,200);assert.equal((await verify.json()).user.phoneVerified,true);
+  const clash=await request('/auth/verify-phone',{phone:form.phone,msg91AccessToken:secret()},cookies(google));
+  assert.equal(clash.status,409);
+  // Alert devices: signed in only, real push services only.
+  assert.equal((await request('/v2/push')).status,401);
+  assert.deepEqual(await (await request('/v2/push',null,cookies(done))).json(),{key:null});
+  assert.equal((await request('/v2/push',{endpoint:'https://127.0.0.1/x'},cookies(done))).status,422);
+  assert.equal((await request('/v2/push',{endpoint:'https://fcm.googleapis.com/fcm/send/abc'},cookies(done))).status,200);
+  assert.deepEqual(await (await request('/v2/push/latest',null,cookies(done))).json(),{items:[]});
+});

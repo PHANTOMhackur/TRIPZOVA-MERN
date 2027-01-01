@@ -1,5 +1,6 @@
 import {createContext,useContext,useEffect,useState} from 'react'
 import {get,submit,clearJourney} from '../customer/api'
+import {forgetDevice} from '../customer/push'
 import {clearActorState} from '../utils/auth'
 const AuthContext=createContext(null)
 export function AuthProvider({children}){
@@ -14,7 +15,7 @@ export function AuthProvider({children}){
   }
   // B6: logout, 401 (session-ended) and storage sync share one clearing path.
   function end(){clearActorState();setUser(null)}
-  async function logout(){try{await submit('/auth/logout')}finally{end()}}
+  async function logout(){try{await forgetDevice();await submit('/auth/logout')}finally{end()}}
   async function refreshAuth(){
     try{const data=await get('/me');accept(data.user);return data.user}
     catch(e){if(e.response?.status===401)end()}

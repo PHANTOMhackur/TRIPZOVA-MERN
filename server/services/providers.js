@@ -10,6 +10,8 @@
 // Gate rules preserve the pre-existing disabled behaviour exactly:
 //   mail-contact : live() && TRIPZOVA_ALLOW_MAIL=yes          (no test exemption)
 //   mail-reset   : NODE_ENV=test || (live() && TRIPZOVA_ALLOW_MAIL=yes)
+//   mail-code    : same rule as mail-reset (sign-up codes)
+//   notify-push  : live() && VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY present
 //   notify-mail  : same rule as mail-contact (booking emails)
 //   notify-sms   : live() && TRIPZOVA_ALLOW_SMS=yes && MSG91_AUTHKEY and
 //                  MSG91_BOOKING_TEMPLATE_ID present (booking texts)
@@ -24,7 +26,7 @@
 
 const isolation = require('../config/isolation');
 
-const PROVIDERS = ['mail-contact', 'mail-reset', 'notify-mail', 'notify-sms', 'otp', 'upload'];
+const PROVIDERS = ['mail-contact', 'mail-reset', 'mail-code', 'notify-mail', 'notify-sms', 'notify-push', 'otp', 'upload'];
 
 function disabled(provider, reason) {
   return { status: 'disabled', provider, reason };
@@ -41,6 +43,7 @@ function gate(provider, e = process.env, opts = {}) {
       if (e.TRIPZOVA_ALLOW_MAIL !== 'yes') return disabled(provider, 'mail-not-allowed');
       return { status: 'enabled', provider };
     case 'mail-reset':
+    case 'mail-code':
       if (isTest) return { status: 'enabled', provider };
       if (!isLive) return disabled(provider, 'not-live');
       if (e.TRIPZOVA_ALLOW_MAIL !== 'yes') return disabled(provider, 'mail-not-allowed');
@@ -49,6 +52,10 @@ function gate(provider, e = process.env, opts = {}) {
       if (!isLive) return disabled(provider, 'not-live');
       if (e.TRIPZOVA_ALLOW_SMS !== 'yes') return disabled(provider, 'sms-not-allowed');
       if (!e.MSG91_AUTHKEY || !e.MSG91_BOOKING_TEMPLATE_ID) return disabled(provider, 'sms-not-configured');
+      return { status: 'enabled', provider };
+    case 'notify-push':
+      if (!isLive) return disabled(provider, 'not-live');
+      if (!e.VAPID_PUBLIC_KEY || !e.VAPID_PRIVATE_KEY) return disabled(provider, 'push-not-configured');
       return { status: 'enabled', provider };
     case 'otp':
       if (!isTest && !isLive) return disabled(provider, 'not-live');

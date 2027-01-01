@@ -45,6 +45,9 @@ export function message(e){
   if(e.message==='otp')return 'Mobile verification failed. Check the number or request another code.'
   if(!e.response)return e.message==='unknown'?'The server may have received this request. Retry to check it before continuing.':'Connection interrupted. Check your network and try again.'
   const {status,data}=e.response
+  const known={EMAIL_CODE_INVALID:'That code is wrong or expired. Check it, or ask for a new one.',EMAIL_UNAVAILABLE:'We could not send the email right now. Please try again later.',
+    INVALID_PHONE:'Enter a valid 10-digit Indian mobile number.',PHONE_ALREADY_VERIFIED:'Your mobile number is already verified.'}[data?.code]
+  if(known)return known
   if(data?.code==='OUTSIDE_SERVICE_AREA')return 'This operator does not cover every stop. Change your journey or choose another operator.'
   if(['INVALID_PLACE','ADDRESS_MISMATCH'].includes(data?.code))return 'Choose a verified address in India for each location.'
   if(/^(ROUTING_|PLACES_|ROUTE_)/.test(data?.code))return 'Address or road verification is unavailable. Please retry later.'

@@ -1,4 +1,4 @@
-// Booking emails and SMS. The outbox worker (v2/jobs.js) queues one Delivery
+// Booking emails, SMS and phone alerts. The outbox worker (v2/jobs.js) queues one Delivery
 // per recipient and channel; sendDue() sends them outside any transaction and
 // retries failures. Nothing is sent unless providers.gate() allows it, which
 // needs an identified production deployment plus an explicit allow flag.
@@ -12,7 +12,7 @@ const realEmail=a=>typeof a==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)&&!/
 const realPhone=p=>/^91[6-9]\d{9}$/.test(String(p||''))
 
 function channels(e=process.env){
-  return {email:providers.enabled('notify-mail',e)&&mailConfigured(e),sms:providers.enabled('notify-sms',e)}
+  return {email:providers.enabled('notify-mail',e)&&mailConfigured(e),sms:providers.enabled('notify-sms',e),push:providers.enabled('notify-push',e)}
 }
 
 // [email subject, sentence, SMS status (only where a text is worth sending).
@@ -65,7 +65,7 @@ function compose(destination,booking,role,origin){
   const number=short(booking.bookingNumber)
   const facts=[['Booking',number],['From',booking.pickup],['To',booking.drop],['Pickup',when(booking.pickupAt)],
     ['Vehicle',booking.vehicleName],...(role==='driver'?[]:[['Amount due',money(booking.duePaise||0)]])].filter(([,v])=>v)
-  return {subject:subject+' · '+number,
+  return {title:subject,brief:line,url,subject:subject+' · '+number,
     text:line+'\n\n'+facts.map(f=>f.join(': ')).join('\n')+'\n\nOpen your trip: '+url+'\n\nTRIPZOVA never asks for a password, card number or bank OTP by email or phone.',
     html:'<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#1f3347"><p style="font-weight:800;font-size:18px;margin:0 0 20px">TRIP<span style="color:#076d65">ZOVA</span></p><h1 style="font-size:22px;margin:0 0 10px">'+html(subject)+'</h1><p style="line-height:1.6">'+html(line)+'</p><table style="width:100%;border-collapse:collapse;margin:18px 0;font-size:15px">'+
       facts.map(([k,v])=>'<tr><td style="padding:9px 12px 9px 0;color:#596273;border-bottom:1px solid #e1ebe8">'+k+'</td><td style="padding:9px 0;border-bottom:1px solid #e1ebe8;font-weight:600">'+html(v)+'</td></tr>').join('')+
@@ -91,8 +91,10 @@ async function sendSms(phone,vars,e=process.env,fetchImpl=globalThis.fetch){
 async function queue(item,recipients,session,e=process.env){
   if(!known(item.destination))return
   const on=channels(e),M=require('../v2/models')
-  for(const channel of ['email','sms'])if(on[channel])for(const recipient of recipients){
-    if(await M.CustomerPrefs.exists({owner:recipient,[channel]:false}).session(session))continue
+  for(const channel of ['email','sms','push'])if(on[channel])for(const recipient of recipients){
+    // A device that turned alerts on is its own preference.
+    if(channel==='push'?!await M.PushDevice.exists({user:recipient}).session(session)
+      :await M.CustomerPrefs.exists({owner:recipient,[channel]:false}).session(session))continue
     await M.Delivery.updateOne({event:item.event,recipient,channel},
       {$setOnInsert:{destination:item.destination,target:item.target}},{upsert:true,session})
   }
@@ -108,13 +110,14 @@ async function build(d,origin){
   b.vehicleName=(await require('../models/Vehicle').findById(b.vehicle).select('vehicleName').lean())?.vehicleName
   const message=compose(d.destination,b,role,origin)
   if(!message)return null
+  if(d.channel==='push')return {to:d.recipient,message}
   if(d.channel==='email')return realEmail(user.email)?{to:user.email,message}:null
   return message.sms&&user.phoneVerified&&realPhone(user.phone)?{to:user.phone,message}:null
 }
 
 async function sendDue(e=process.env,{fetchImpl,now=Date.now}={}){
   const on=channels(e)
-  if(!on.email&&!on.sms)return 0
+  if(!Object.values(on).some(Boolean))return 0
   const {Delivery}=require('../v2/models'),origin=String(e.CLIENT_URL||'').split(',')[0].trim()
   let sent=0
   const due=await Delivery.find({status:'queued',nextRun:{$lte:new Date(now())}}).sort({nextRun:1}).limit(25).lean()
@@ -133,7 +136,8 @@ async function sendDue(e=process.env,{fetchImpl,now=Date.now}={}){
         const r=await sendMail('notify-mail',{to:job.to,subject:job.message.subject,text:job.message.text,html:job.message.html,
           messageId:'<'+d._id+'@tripzova.in>'},e,fetchImpl)
         if(!r.sent)throw Error('mail-disabled')
-      }else await sendSms(job.to,job.message.sms,e,fetchImpl)
+      }else if(d.channel==='sms')await sendSms(job.to,job.message.sms,e,fetchImpl)
+      else if(!await require('../v2/push').sendPush(job.to,e,fetchImpl)){await finish({status:'skipped'});continue}
       await finish({status:'sent',sentAt:new Date(now())});sent++
     }catch{
       console.warn(JSON.stringify({event:'message.failed',channel:d.channel,attempt:d.attempts+1}))
@@ -149,4 +153,4 @@ const adapters=(e=process.env)=>channels(e).email?{email:{async sendVerification
   if(!r.sent)throw Error('mail-disabled')
 }}}:{}
 
-module.exports={channels,compose,queue,sendDue,sendSms,adapters,known,realEmail}
+module.exports={channels,compose,build,queue,sendDue,sendSms,adapters,known,realEmail}

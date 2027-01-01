@@ -810,7 +810,7 @@ export default function handler(req, res) {
 
   // ---- public ------------------------------------------------------------
   if (path === '/capabilities') return send(200, {
-    google: false, inventory: true, apiVersion: 2, inventoryMode: 'v2',
+    google: false, emailCodes: true, inventory: true, apiVersion: 2, inventoryMode: 'v2',
     policyVersion: 'preview-2026-v1', payments: true, paymentMode: 'demo',
     ownerPolicyVersion: 'owner-2026-12-30-v1', demo: true,
     scope: {rides: true, tours: false, coupons: false, rewards: false},
@@ -870,7 +870,10 @@ export default function handler(req, res) {
     }
     return send(200, {user: found}, cookies);
   }
+  if (path === '/auth/email-code' && method === 'POST') return send(200, {message: 'Preview site: no email is sent. Use code 123456.'});
+  if (path === '/push') return user ? send(200, {key: null}) : send(401, {code: 'UNAUTHORIZED'});
   if (path === '/auth/register' && method === 'POST') {
+    if (body.emailCode !== undefined && body.emailCode !== '123456') return send(422, {code: 'EMAIL_CODE_INVALID'});
     const email = String(body.email || '').trim().toLowerCase();
     if (!email) return send(422, {code: 'INVALID'});
     const role = body.role === 'partner' ? 'partner' : 'customer';

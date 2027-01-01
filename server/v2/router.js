@@ -18,7 +18,7 @@ router.get('/capabilities',async(req,res)=>{
   const fallback=req.app.locals.bookingPolicy;
   const live=fallback?await require('./policies').live(fallback):null;
   const ownerPolicy=live?.ownerPolicy?require('./ownerPolicy').normalizeOwnerPolicy(live.ownerPolicy):null;
-  res.json({google:req.app.locals.settingsV2.google,inventory:Boolean(fallback),
+  res.json({google:req.app.locals.settingsV2.google,emailCodes:require('../controllers/authController').emailCodes(),inventory:Boolean(fallback),
     apiVersion:2,inventoryMode:fallback?'v2':'legacy',policyVersion:live?.version||null,payments:payments.enabled,paymentMode:payments.mode,
     ownerPolicyVersion:ownerPolicy?.version||null,
     scope:ownerPolicy?{rides:ownerPolicy.scope.rides,tours:ownerPolicy.scope.tours,
@@ -41,6 +41,7 @@ router.get('/branches/:id',session.authenticate,async (req,res)=>{
 router.use(require('./paymentRoutes'));
 router.use(['/refunds','/payouts'],(req,res)=>res.status(503).json({code:'ONLINE_PAYMENTS_DISABLED'}));
 router.use(require('./contactChange'));
+router.use(require('./push').router);
 router.use(require('./governance').router);
 router.use(require('./evidence'));
 router.use(require('./onboarding').router);

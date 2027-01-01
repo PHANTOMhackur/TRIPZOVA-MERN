@@ -10,8 +10,8 @@ function set(req, res, name, value, maxAge) {
   res.cookie(name, value, { path: '/', secure: req.app.locals.settingsV2.secure, httpOnly: true, sameSite: 'lax', maxAge });
 }
 function publicUser(user) {
-  const { _id, firstName,lastName,email,phone,phoneVerified,city,address,role,partnerStatus,authProvider } = user;
-  return { _id, id: _id, firstName,lastName,email,phone,phoneVerified,city,address,role,partnerStatus,authProvider };
+  const { _id, firstName,lastName,email,phone,phoneVerified,contactPhone,city,address,role,partnerStatus,authProvider } = user;
+  return { _id, id: _id, firstName,lastName,email,phone,phoneVerified,contactPhone,city,address,role,partnerStatus,authProvider };
 }
 function active(user, version) {
   if (!user || user.accountStatus !== 'active' || user.authVersion !== version) fail(401,'SESSION_INVALID');
@@ -70,7 +70,7 @@ async function refresh(req,res) {
 async function logout(req,res) {
   await Session.updateMany({ $or:[{ refresh:digest(cookie(req,'tz_refresh')) },{ access:digest(cookie(req,'tz_access')) }] },
     { $set:{revokedAt:new Date()} });
-  for (const name of ['tz_access','tz_refresh','tz_signup','tz_state']) set(req,res,name,'',0);
+  for (const name of ['tz_access','tz_refresh','tz_signup','tz_state','tz_email']) set(req,res,name,'',0);
   res.sendStatus(204);
 }
 function authorize(user,roles,owner) {

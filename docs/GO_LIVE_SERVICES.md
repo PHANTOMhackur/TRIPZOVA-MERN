@@ -4,6 +4,20 @@ The code is ready. These services start only on the real V2 server, with your
 own accounts. The demo site never sends email or SMS. Type keys only into
 Render, Vercel or `server/.env`. Never put them in chat or in Git.
 
+## Free setup (start here)
+
+| Feature | Free service | Steps |
+| --- | --- | --- |
+| Google Maps and Google login | Google Cloud free monthly limit (billing card required) | Section 1 |
+| Sign-up codes and booking emails | Brevo, 300 emails a day | Section 2 |
+| Booking alerts on phones, in place of SMS | Web push, no account | Section 3 |
+| Booking SMS | Not free. Leave off until you want it | Section 4 |
+
+Customers confirm by email code or Google. Their mobile number is saved for
+the driver but not verified; they can verify it later in their profile.
+Partners and drivers still verify their mobile by SMS through MSG91, so that
+account needs a small balance.
+
 ## 1. Google Cloud (maps and login)
 
 Project: the one that owns the current keys. Billing must be on.
@@ -28,7 +42,8 @@ draw the route on trip pages. "Open route in Google Maps" needs no key.
 only the localhost address is registered. Publish the OAuth consent screen.
 On Render set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and
 `GOOGLE_CALLBACK_URL` (that same address). A first-time Google user confirms
-a mobile number, so the MSG91 OTP widget must work too.
+a mobile number. For customers this is typed only and free; partners get an
+SMS code.
 
 ## 2. Email
 
@@ -41,7 +56,15 @@ Choose one, then set `TRIPZOVA_ALLOW_MAIL=yes` on Render.
   `SMTP_USER`, `SMTP_PASS` (a Google *app password*, not your login password)
   and `SMTP_FROM`. Needs a paid Render plan.
 
-## 3. SMS (MSG91)
+## 3. Phone alerts (free)
+
+From the `server` folder run `npm run push:keys` once. Put both printed lines
+in Render. Keep the private one secret, and do not make new keys later: that
+switches off alerts people already allowed. Each person presses **Turn on
+alerts** on a trip or the Notifications page. On iPhone they first add the
+site to the Home Screen.
+
+## 4. SMS (MSG91)
 
 Indian law requires a registered sender and template (DLT).
 
@@ -52,7 +75,7 @@ Indian law requires a registered sender and template (DLT).
 3. On Render set `MSG91_AUTHKEY`, `MSG91_BOOKING_TEMPLATE_ID` and
    `TRIPZOVA_ALLOW_SMS=yes`.
 
-## 4. Test one message
+## 5. Test one message
 
 Put the same values in `server/.env`, then from the `server` folder run:
 
@@ -62,10 +85,10 @@ npm run check:providers -- --email you@example.com --phone 919876543210
 
 It sends one test email and one test SMS, and touches no database.
 
-## 5. Launch
+## 6. Launch
 
 Follow `CUTOVER_ROLLBACK.md` (backup first). This release adds the
-`deliveries` collection; its indexes must exist before the server starts.
+`deliveries` and `pushDevices` collections; their indexes must exist before the server starts.
 `node scripts/check-indexes.js` lists what is missing.
 
 ## Who gets what
@@ -84,6 +107,7 @@ Follow `CUTOVER_ROLLBACK.md` (backup first). This release adds the
 | Cancelled | email, SMS | email, SMS | email, SMS, if assigned |
 | Completed | email | | |
 
-SMS goes only to verified mobile numbers. Customers can switch email or SMS
+Phone alerts go out for every event in this table, to devices that turned them
+on. SMS goes only to verified mobile numbers. Customers can switch email or SMS
 off in their profile. Each message is sent once, retried if the provider
 fails, and dropped after six hours. The pickup PIN is never included.

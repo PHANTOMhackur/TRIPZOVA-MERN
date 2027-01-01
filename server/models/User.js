@@ -62,6 +62,15 @@ const userSchema = new mongoose.Schema(
         },
 
 
+        // Typed at a free email or Google sign-up and not verified. Kept apart
+        // from `phone`, which is unique and used for sign-in, so nobody can
+        // claim another person's number.
+        contactPhone: {
+            type: String,
+            trim: true
+        },
+
+
         /* =========================================
            LOCATION
         ========================================= */

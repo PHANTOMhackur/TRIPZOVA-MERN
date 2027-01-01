@@ -9,6 +9,7 @@ import {Button,Card,Field,Loader,Alert,Modal,Fare,useRead,useTask} from './custo
 import {command,count as plural,label,money,place,when,submit} from './customer/api'
 import {ArrowUpRight,Activity,BarChart3,Bell,BookOpen,CalendarDays,CarFront,CircleUser,Clock,FileText,HandCoins,History as HistoryIcon,LayoutGrid,LifeBuoy,PenLine,RefreshCw,Route,Users,Wallet} from 'lucide-react'
 import RouteMap from './customer/RouteMap'
+import PushAlerts from './customer/PushAlerts'
 import DashboardShell from './dashboard/DashboardShell'
 import './ops.css'
 
@@ -198,6 +199,7 @@ export default function Operations(){
  if(!d)return <Loader/>
  if(page==='history')return <History partner={partner} driver={d.driver}/>
  if(page==='notifications')return notices.error?<Card><Alert>{notices.error}</Alert><button type="button" onClick={notices.retry}>Retry</button></Card>:notices.data?<>
+ <PushAlerts/>
  <Card><p role="status" aria-live="polite">{notices.data.unreadCount} unread notification{notices.data.unreadCount===1?'':'s'}.</p>
  <button type="button" disabled={task.busy||!notices.data.unreadCount} onClick={()=>task.run(async()=>{await submit('/notifications/read-all',{});notices.retry()})}>Mark all as read</button>
  <Alert>{task.error}</Alert></Card>
