@@ -22,10 +22,10 @@ void main(){
   vec2 q=w.xz;float fade=smoothstep(6.2,2.6,length(q*vec2(.92,1.35)));
   float road=smoothstep(1.62,1.56,abs(q.y));
   float mark=smoothstep(.055,.04,abs(abs(q.y)-1.44))*smoothstep(.44,.5,abs(fract((q.x+drive)*.55)-.5)*1.8);
-  vec3 c=mix(vec3(.80,.88,.87),vec3(.235,.29,.31),road);float a=.93*road*fade;
+  vec3 c=mix(vec3(.80,.88,.87),vec3(.60,.71,.71),road);float a=.93*road*fade;
   c=mix(c,vec3(.98),mark*road);
   float s=exp(-pow(max(box(q,vec2(2.05,.62),.5),0.)*2.3,1.35));
-  c=mix(c,vec3(.03,.06,.07),s*.86);a=max(a,s*.72);
+  c=mix(c,vec3(.10,.17,.18),s*.8);a=max(a,s*.6);
   // kerb glow: the route itself, in brand teal
   float line=smoothstep(.05,.03,abs(abs(q.y)-1.6)),run=pow(.5+.5*sin((q.x+drive)*1.5),6.);
   c=mix(c,mix(vec3(.10,.55,.50),vec3(.45,.95,.87),run),line);a=max(a,line*fade);
@@ -102,7 +102,7 @@ export async function start(canvas,{model,still=false,signal,onReady,onLost}={})
   const gloss=color=>new MeshPhysicalMaterial({color,roughness:.35,clearcoat:1,clearcoatRoughness:.08})
   const outline=[[0,0],[.03,.055],[.06,.11],[.09,.165],[.12,.22],[.148,.275],[.17,.325],...Array.from({length:14},(_,i)=>{const a=-.35+i/13*(Math.PI/2+.35);return [Math.cos(a)*.19,.405+Math.sin(a)*.19]})]
   const pinShape=new LatheGeometry(outline.map(([x,y])=>new Vector2(Math.max(0,x),y)),32),ballShape=new SphereGeometry(.1,24,16),white=gloss('#ffffff')
-  const pins=[[-3.6,'#2fb5a6'],[2.15,'#17263f']].map(([x,color])=>{
+  const pins=[[-3.6,'#2fb5a6'],[2.15,'#0e9488']].map(([x,color])=>{
     const g=new Group(),pin=new Mesh(pinShape,gloss(color)),ball=new Mesh(ballShape,white)
     pin.scale.setScalar(1.25);ball.position.set(0,.5,.22);g.add(pin,ball);g.position.set(x,.05,-1.75);scene.add(g);return g
   })

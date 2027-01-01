@@ -1,10 +1,10 @@
 
-:root{--brand:#39b9ad;--brand-dark:#2ca297;--action:#076d65;--navy:#172033;--body:#273142;--subtle:#596273;--canvas:#f6f9f8;--stroke:#e5e7eb;--surface:#fff;--ease:190ms ease;--curve:16px;--space:1rem}
+:root{--brand:#39b9ad;--brand-dark:#2ca297;--action:#076d65;--navy:#1f3347;--body:#273142;--subtle:#596273;--canvas:#f6f9f8;--stroke:#e1ebe8;--surface:#fff;--ease:190ms ease;--curve:16px;--space:1rem}
 body .tz,body .tz.dash{--ink:var(--navy);--deep:var(--navy);--paper:var(--canvas);--accent:var(--action);--muted:var(--subtle);--line:var(--stroke);--d-primary:var(--action);--d-ink:var(--navy);--d-bg:var(--canvas);--d-muted:var(--subtle);--d-border:var(--stroke);--d-radius:var(--curve);overflow-wrap:anywhere}
 .tz :is(input,textarea,select,button,fieldset,img,dialog){max-inline-size:100%;min-inline-size:0}
 .tz button{white-space:normal;overflow-wrap:anywhere}
 .tz button svg{flex-shrink:0}
-.tz :focus-visible{outline:3px solid var(--action);outline-offset:3px}
+.tz :focus-visible{outline:2px solid var(--action);outline-offset:3px}
 .tz.dash .dash-collapse{display:grid;place-items:center;background:white;border:1px solid var(--stroke);border-radius:12px;color:var(--action);width:44px;height:44px;flex:none}
 @media(min-width:901px){
 .tz.dash.compact{grid-template-columns:80px minmax(0,1fr)}
@@ -16,7 +16,7 @@ body .tz,body .tz.dash{--ink:var(--navy);--deep:var(--navy);--paper:var(--canvas
 @media(max-width:600px){.tz.dash .dash-content :is(button,select,input:not([type=checkbox],[type=radio])){min-height:44px}.tz .wrap{width:calc(100% - 32px)}}
 .tz .brand.tz-logo span{display:inline;width:auto;height:auto;background:none;border-radius:0;transform:none;color:inherit;white-space:nowrap}
 .tz .brand.tz-logo .tz-logo-word-accent{color:var(--action)}
-.tz footer .brand.tz-logo span,.tz .brand.tz-logo .tz-logo-word-light{color:white}
+.tz .brand.tz-logo .tz-logo-word-light{color:white}
 .tz .brand.tz-logo{display:inline-flex;align-items:center;gap:7px;flex-shrink:0}
 .tz .brand.tz-logo img{flex:none}
 @media(max-width:370px){.tz header .brand.tz-logo .tz-logo-word{font-size:15px}}

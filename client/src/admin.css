@@ -3,7 +3,7 @@
 .control main{padding-block:28px 100px;overflow-wrap:anywhere;color:var(--tz-ink,#102e31)}
 .control .tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block:16px}
 .control nav a{padding:9px 13px;border-radius:24px;font-weight:700;min-height:44px;display:inline-flex;align-items:center}
-.control nav [aria-current]{background:var(--tz-deep,#0b3636);color:#fff}
+.control nav [aria-current]{background:#DDF3EE;color:#065A53}
 .control .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:16px}
 .control meter,.tz .conversation button{display:block;width:100%;margin-bottom:12px;accent-color:var(--tz-accent,#00796e)}
 .control .scroll{overflow:auto;background:#fff;border-radius:16px;border:1px solid var(--tz-line,#dce8e6)}
@@ -14,7 +14,6 @@
 .tz .conversation,.tz dialog{overflow-wrap:anywhere}
 .tz dialog{max-height:88dvh;overflow-y:auto}
 .tz.control nav.tools{justify-content:flex-start;gap:5px}
-.tz.control nav.tools a[aria-current=page]{color:#fff}
 .control .metrics meter::-webkit-meter-optimum-value{background:var(--tz-cyan,#39b9ad)}
 .control td form{min-width:190px}
 .control .tools>*{min-width:0;max-width:100%}
@@ -54,8 +53,6 @@
   padding:8px 14px;border:1px solid #a9cdc6;border-radius:10px;
   background:var(--tz-pale,#e0f6ef);color:var(--tz-accent,#00796e);
   font:inherit;font-weight:750;cursor:pointer}
-.tz.control button{border:1px solid #a9cdc6}
-.tz.control button.primary{border-color:var(--tz-accent,#00796e)}
 /* Admin nav: customer.css colours the first/last nav link teal and pushes
    the last one to the far right (margin-left:auto) — wrong for a section
    rail. One scrollable row at every width instead of 3-4 wrapped rows of
@@ -66,7 +63,7 @@
 .tz.control nav.tools a{flex:none;scroll-snap-align:start;color:var(--tz-ink,#102e31)}
 .tz.control nav.tools a:first-child,.tz.control nav.tools a:last-of-type{
   color:var(--tz-ink,#102e31);margin-left:0}
-.tz.control nav.tools a[aria-current="page"]{background:var(--tz-deep,#0b3636);color:#fff}
+.tz.control nav.tools a[aria-current="page"]{background:#DDF3EE;color:#065A53}
 /* Filter/verification rows: labels share the row evenly instead of
    shrink-wrapping date inputs; alerts take a full row instead of being
    squeezed into a narrow flex column beside the button. */
@@ -99,9 +96,9 @@
 
 /* ==== Tranche 16: dashboard shell surfaces (admin) ====
    Scoped to .tz.control.dash; the sidebar/topbar live in dashboard.css.
-   Palette: bg #F6F9F8, surface #fff, ink #172033, primary #076D65,
+   Palette: bg #F6F9F8, surface #fff, ink #1f3347, primary #076D65,
    dark #065A53, mint #DDF3EE, amber #F5A623, border #E5E7EB, muted #596273. */
-.tz.control.dash main{overflow-wrap:anywhere;color:#172033}
+.tz.control.dash main{overflow-wrap:anywhere;color:#1f3347}
 /* Filter / verification bars become quiet cards instead of loose rows. */
 .tz.control.dash form.tools{background:#fff;border:1px solid #E5E7EB;border-radius:16px;
   box-shadow:0 1px 2px #1720330d,0 8px 24px -16px #17203326;
@@ -111,11 +108,6 @@
 .tz.control.dash .tools :is(input,select){width:100%;min-height:44px;box-sizing:border-box}
 .tz.control.dash nav.tools{background:none;border:0;box-shadow:none;padding:4px 0;margin-block:10px}
 /* Buttons: consistent professional controls. */
-.tz.control.dash button{border:1px solid #C4DDD6;background:#EEF7F4;color:#065A53;
-  border-radius:11px;padding:9px 15px;font-weight:750}
-.tz.control.dash button:hover:not(:disabled){background:#DDF3EE}
-.tz.control.dash button.primary{background:#076D65;border-color:#076D65;color:#fff}
-.tz.control.dash button.primary:hover:not(:disabled){background:#065A53}
 .tz.control.dash a{color:#065A53}
 /* Records table: bounded wrapping cells, action column stays pinned. */
 .tz.control.dash .scroll{max-height:min(72dvh,900px)}

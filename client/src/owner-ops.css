@@ -101,9 +101,9 @@
 }
 
 /* ==== Tranche 16: owner-ops admin inside the dashboard shell ==== */
-.tz.dash .owner-ops{color:#172033}
+.tz.dash .owner-ops{color:#1f3347}
 .tz.dash .owner-ops h1{font-size:clamp(24px,2.6vw,34px)}
-.tz.dash .oo-note{background:#DDF3EE;border-color:#BFE3DA;color:#172033}
+.tz.dash .oo-note{background:#DDF3EE;border-color:#BFE3DA;color:#1f3347}
 .tz.dash .oo-notice{color:#065A53}
 .tz.dash .oo-hint{color:#596273}
 .tz.dash .oo-status{background:#DDF3EE;color:#065A53}

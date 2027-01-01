@@ -84,7 +84,7 @@
 .tz.ops.dash .oop-chip{background:#DDF3EE;color:#065A53}
 .tz.ops.dash .oop-grid dt{color:#596273}
 .tz.ops.dash .oop-grid dd{min-width:0;overflow-wrap:anywhere}
-.tz.ops.dash .oop-notice{background:#DDF3EE;color:#172033;border-radius:12px}
+.tz.ops.dash .oop-notice{background:#DDF3EE;color:#1f3347;border-radius:12px}
 .tz.ops.dash .oop-restricted{background:#FFF6E5;color:#7A4D00;border:1px solid #F5D9A8;border-radius:12px}
 .tz.ops.dash .oop-check input[type="checkbox"]{accent-color:#076D65}
 @media(max-width:560px){.tz.ops.dash .oop-row{padding:14px}}

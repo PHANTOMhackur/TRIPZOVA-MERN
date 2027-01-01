@@ -27,8 +27,6 @@
 .tz nav a{color:var(--ink);font-size:14px}
 .tz nav a:first-child,.tz nav a:last-of-type{color:var(--accent)}
 .tz nav a:last-of-type{margin-left:auto}
-.tz footer{background:#0b3636;padding:42px 0}
-.tz footer a,.tz footer .brand{color:white}
 .tz footer .inline{gap:20px;font-size:13px}
 .tz .mobile,.tz .dock{display:none}
 .tz .bubble{position:fixed;bottom:24px;right:24px;width:52px;height:52px;border-radius:50%;box-shadow:0 5px 20px #122d3233;z-index:4}
@@ -69,10 +67,6 @@
 .tz aside a{padding:10px 14px;color:var(--ink);border-radius:10px}
 .tz aside a:hover{background:var(--pale)}
 .tz .columns{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:24px;align-items:start}
-.tz .dark{background:var(--deep);color:white}
-.tz .dark :is(p,small){color:#d7ede8}
-.tz .dark .primary{background:var(--mint);color:var(--ink)}
-.tz .dark a:not(.primary){color:var(--mint)}
 .tz .offer{width:100%;padding:18px 0;background:white;color:var(--ink);text-align:left;flex-wrap:nowrap}
 .tz .offer span{flex:1}
 .tz .offer b{display:block}
@@ -196,11 +190,10 @@
 .tz aside .workspace-nav a{color:var(--ink);margin:0}
 .tz aside .workspace-nav a[aria-current="page"]{color:var(--accent)}
 .tz footer nav,.tz .dock{flex:none}
-.tz footer nav a{color:white}
 @media(max-width:1050px){
 .tz aside .workspace-nav{display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px}
 }
-.tz footer nav a:first-child,.tz footer nav a:last-of-type{color:white;margin:0}
+.tz footer nav a:first-child,.tz footer nav a:last-of-type{margin:0}
 .tz .dock a:first-child,.tz .dock a:last-of-type{color:var(--ink);margin:0}
 .tz .dock a[aria-current="page"]{color:var(--accent)}
 .tz footer nav{display:block}
@@ -281,14 +274,14 @@
 
 /* =====================================================================
    Tranche 16 — light professional marketplace redesign (customer).
-   Palette: bg #F6F9F8, surface #FFFFFF, ink #172033, primary #076D65,
+   Palette: bg #F6F9F8, surface #FFFFFF, ink #1f3347, primary #076D65,
    primary-dark #065A53, mint #DDF3EE, amber #F5A623 (sparing),
    border #E5E7EB, muted #596273. Forget-Figma palette per owner brief.
    Text-fit audit: every grid track that can hold user text uses
    minmax(0,1fr); long words wrap/hyphenate; cards stack at phone width.
    ===================================================================== */
 .tz{
-  --ink:#172033;--accent:#076D65;--accent-dark:#065A53;--deep:#172033;
+  --ink:#1f3347;--accent:#076D65;--accent-dark:#065A53;--deep:#1f3347;
   --mint:#DDF3EE;--pale:#DDF3EE;--line:#E5E7EB;--muted:#596273;
   --paper:#F6F9F8;--surface:#FFFFFF;--amber:#F5A623;
   --shadow-card:0 1px 2px rgba(23,32,51,.05),0 8px 24px rgba(23,32,51,.06);
@@ -333,10 +326,6 @@
 .tz .tz-logo-word{font-size:21px;font-weight:800;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
 .tz .tz-logo-word-accent{color:var(--accent)}
 .tz .tz-logo-word-light{color:#fff}
-.tz footer{background:var(--deep);color:#DDF3EE}
-.tz footer .tz-logo-word{color:#fff}
-.tz footer a{color:#DDF3EE}
-.tz footer a:hover{color:#fff}
 .tz nav a{color:var(--ink)}
 .tz nav a[aria-current="page"]{color:var(--accent-dark)}
 .tz .avatar{background:var(--mint);color:var(--accent-dark);font-weight:800}
@@ -366,14 +355,9 @@
 .tz .primary:hover:not(:disabled){background:linear-gradient(135deg,var(--accent-dark),var(--accent-dark));transform:translateY(-1px)}
 .tz .primary:active:not(:disabled){transform:translateY(0)}
 .tz button{background:var(--mint);color:var(--accent-dark)}
-.tz button:hover:not(:disabled){background:#cdeee5}
 .tz a{color:var(--accent-dark)}
 .tz .tabs a,.tz .tabs button{background:transparent;color:var(--muted)}
 .tz .tabs .selected,.tz .tabs a[aria-current="page"]{color:var(--accent-dark);border-color:var(--amber)}
-.tz .dark{background:linear-gradient(160deg,#16403e,var(--deep));color:#fff}
-.tz .dark :is(p,small){color:#cfe8e2}
-.tz .dark .primary{background:#fff;color:var(--accent-dark);box-shadow:none}
-.tz .dark a:not(.primary){color:var(--mint)}
 .tz .trust{background:var(--mint)}
 .tz .trust svg{color:var(--accent-dark)}
 .tz .warning{background:#FEF3DC;color:#7A4A00;border:1px solid #F5D9A8}
@@ -400,7 +384,7 @@
 .tz .compare-grid article{background:var(--paper);border-color:var(--line)}
 .tz .auth .brand{justify-self:start}
 .tz .cover{position:relative}
-.tz .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,rgba(57,185,173,.12),rgba(23,32,51,.28))}
+.tz .cover::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,rgba(255,255,255,.2),rgba(57,185,173,.14))}
 /* ---- location autocomplete ---- */
 .tz .location-input{position:relative;min-width:0}
 .tz .location-picker{width:100%;min-height:70px;cursor:text}
@@ -482,7 +466,6 @@
   .tz .stop-row .location-input{grid-column:1/-1}
 }
 @media(min-width:1440px){
-  .tz .wrap{width:min(87.5%,1320px)}
 }
 /* Reduced motion: kill entrances, shimmer, hover lifts. */
 @media(prefers-reduced-motion:reduce){

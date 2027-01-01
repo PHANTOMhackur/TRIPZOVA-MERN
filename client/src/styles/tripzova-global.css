@@ -1,6 +1,6 @@
 /*
  * TRIPZOVA design-token layer. Tranche 16 (owner brief, Figma forgotten):
- * light marketplace palette bg #F6F9F8 / surface #FFF / ink #172033 /
+ * light marketplace palette bg #F6F9F8 / surface #FFF / ink #1f3347 /
  * primary #076D65 / primary-dark #065A53 / mint #DDF3EE / amber #F5A623 /
  * border #E5E7EB / muted #596273. (Tranche 2; Figma-verified in Tranche 7.)
  *
@@ -32,10 +32,10 @@
   /* Colour — Figma-verified literals (see header). */
   --tz-cyan: #076D65;            /* code only; NOT observed in Figma */
   --tz-cyan-dark: #065A53;
-  --tz-ink: #172033;             /* body text */
+  --tz-ink: #1f3347;             /* body text */
   --tz-accent: #076D65;          /* links, primary actions, focus */
   --tz-accent-hover: #065A53;    /* primary hover (shipped literal) */
-  --tz-deep: #172033;            /* dark card / rail */
+  --tz-deep: #1f3347;            /* dark card / rail */
   --tz-mint: #DDF3EE;            /* emphasis on dark */
   --tz-pale: #DDF3EE;            /* chip / secondary button bg */
   --tz-line: #E5E7EB;            /* borders, dividers */
@@ -46,7 +46,7 @@
   --tz-on-deep: #DDF3EE;         /* secondary text on --tz-deep */
   --tz-warning-bg: #FEF3DC;      /* shipped warning pair (7.27:1) */
   --tz-warning-ink: #7A4A00;
-  --tz-backdrop: #071f24a6;      /* dialog backdrop (shipped literal) */
+  --tz-backdrop: #4f8a8359;      /* dialog backdrop (shipped literal) */
   --tz-selection: rgba(57, 185, 173, .20);
   --tz-amber: #F5A623;           /* Tranche 16 sparing accent (pin, tabs, dock) */
   --tz-accent-dark: #065A53;     /* text-safe primary (AA on white) */
@@ -104,7 +104,7 @@
   /* Focus — accent everywhere (was #da8510 / #008374 / faint cyan rgba;
      cyan on white is only 2.41:1, accent on white is 5.3:1). */
   --tz-focus: #065A53;
-  --tz-focus-width: 3px;
+  --tz-focus-width: 2px;
   --tz-focus-offset: 2px;
 
   /* Layout / targets. */
@@ -140,7 +140,7 @@
 
 ::selection {
   background: var(--tz-selection);
-  color: #172033;
+  color: #1f3347;
 }
 
 button,

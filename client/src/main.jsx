@@ -6,6 +6,7 @@ import App from './App.jsx';
 import '@fontsource-variable/inter';
 import './styles/tripzova-global.css';
 import './styles/experience.css';
+import './motion.js';
 import { AuthProvider } from './context/AuthContext.jsx';
 
 // Rotate the HttpOnly session while a signed-in legacy page remains open.

@@ -5,7 +5,7 @@
 .ops main.onboarding{display:block;max-width:820px}
 .ops .rail{display:grid;gap:5px}
 .ops .rail a{padding:13px 16px;border-radius:14px;min-height:44px;display:flex;align-items:center}
-.ops .rail a[aria-current]{background:var(--tz-deep,#0b3636);color:#fff}
+.ops .rail a[aria-current]{background:#DDF3EE;color:#065A53}
 .ops .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px}
 .ops .metrics .box{gap:7px;padding:20px}
 .ops .metrics svg{color:var(--tz-accent,#00796e)}
@@ -45,9 +45,7 @@
 .ops .rail a{color:var(--tz-ink,#102e31)}
 .ops .rail a:first-child,.ops .rail a:last-of-type{
   color:var(--tz-ink,#102e31);margin-left:0}
-.ops .rail a[aria-current="page"]{background:var(--tz-deep,#0b3636);color:#fff}
-.tz.ops button{border:1px solid #a9cdc6}
-.tz.ops button.primary{border-color:var(--tz-accent,#00796e)}
+.ops .rail a[aria-current="page"]{background:#DDF3EE;color:#065A53}
 /* Card/stack buttons were stretching full width as grid items; keep them
    natural width (still >=44px tall, capped at the card width). */
 .ops :is(.box,.stack)>button{justify-self:start;max-width:100%}
@@ -87,7 +85,7 @@
 
 /* ==== Tranche 16: dashboard shell surfaces (partner / driver) ====
    Scoped to .tz.ops.dash; sidebar/topbar/bottom-nav live in dashboard.css. */
-.tz.ops.dash{background:#F6F9F8;color:#172033}
+.tz.ops.dash{background:#F6F9F8;color:#1f3347}
 .tz.ops.dash main{display:block;min-width:0}
 /* Record rows read as cards with even rhythm instead of ruled text lines. */
 .tz.ops.dash .row{background:#FBFDFC;border:1px solid #E5E7EB;border-radius:14px;
@@ -97,11 +95,6 @@
 .tz.ops.dash .row:first-of-type{margin-top:14px}
 .tz.ops.dash .stack{display:grid;gap:16px;align-content:start}
 .tz.ops.dash .stack>.box{margin:0}
-.tz.ops.dash button{border:1px solid #C4DDD6;background:#EEF7F4;color:#065A53;
-  border-radius:11px;padding:9px 15px;font-weight:750}
-.tz.ops.dash button:hover:not(:disabled){background:#DDF3EE}
-.tz.ops.dash button.primary{background:#076D65;border-color:#076D65;color:#fff}
-.tz.ops.dash button.primary:hover:not(:disabled){background:#065A53}
 .tz.ops.dash a{color:#065A53}
 .tz.ops.dash .row a{font-weight:800}
 /* Analytics/activity tables: wrap instead of nowrap, numeric columns keep

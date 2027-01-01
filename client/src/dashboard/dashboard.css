@@ -1,5 +1,5 @@
 /* ==== Tranche 16: professional dashboard shell (admin / partner / driver) ====
-   Light palette: bg #F6F9F8, surface #fff, ink #172033, primary #076D65,
+   Light palette: bg #F6F9F8, surface #fff, ink #1f3347, primary #076D65,
    dark #065A53, mint #DDF3EE, amber #F5A623 (sparing), border #E5E7EB,
    muted #596273. Everything is scoped under .dash so customer routes and
    the shared conversation/ticket surfaces are untouched. */
@@ -88,7 +88,7 @@
 .tz.dash .dash-content{display:block;flex:1;width:100%;max-width:1440px;margin-inline:auto;min-width:0;
   padding:clamp(18px,3vw,32px);overflow-wrap:anywhere}
 .dash-content:focus{outline:none}
-.tz.dash .dash-scrim{position:fixed;inset:0;z-index:39;background:#17203366;border:0;border-radius:0;
+.tz.dash .dash-scrim{position:fixed;inset:0;z-index:39;background:#4f8a8359;border:0;border-radius:0;
   padding:0;min-height:0;cursor:pointer;animation:dash-fade .18s ease}
 @keyframes dash-fade{from{opacity:0}}
 
@@ -107,13 +107,7 @@
 .tz.dash p{color:var(--d-muted)}
 .tz.dash .box{background:var(--d-surface);border:1px solid var(--d-border);
   border-radius:var(--d-radius);box-shadow:var(--d-shadow);padding:clamp(18px,2.2vw,26px)}
-.tz.dash .box.dark{background:#172033;color:#fff;border-color:#172033}
-.tz.dash .box.dark :is(p,small){color:#C9E4DE}
-.tz.dash .box.dark a{color:var(--d-mint)}
 .tz.dash button{transition:background .16s ease,border-color .16s ease,transform .12s ease}
-.tz.dash button:active:not(:disabled){transform:translateY(1px)}
-.tz.dash button.primary,.tz.dash a.primary{background:var(--d-primary);color:#fff;border-color:var(--d-primary)}
-.tz.dash button.primary:hover:not(:disabled),.tz.dash a.primary:hover{background:var(--d-dark)}
 .tz.dash :is(input,select,textarea){border-color:var(--d-border);border-radius:11px;color:var(--d-ink)}
 .tz.dash :is(input,select,textarea):focus{border-color:var(--d-primary);outline:3px solid #076D6526;outline-offset:0}
 .tz.dash :focus-visible{outline:3px solid var(--d-primary);outline-offset:2px}

@@ -166,7 +166,7 @@ export default function Operations(){
  const {data:d,error,retry}=useRead(allowed?'/operations':null,20000)
  const notices=useRead(allowed&&page==='notifications'?'/notifications?limit=50':null,20000)
  const task=useTask()
- useEffect(()=>{document.body.classList.add('tripzova-page-ready');document.body.removeAttribute('aria-busy');document.title='Tripzova | '+(partner?'Partner':'Driver');window.scrollTo(0,0)},[pathname])
+ useEffect(()=>{document.body.classList.add('tripzova-page-ready');document.body.removeAttribute('aria-busy');document.title='Tripzova | '+(partner?'Partner':'Driver');window.scrollTo({top:0,behavior:'instant'})},[pathname])
  if(checkingSession)return <div className="tz ops dash-loading"><main className="wrap"><Loader/></main></div>
  if(!user)return <Navigate to={'/login?redirect='+encodeURIComponent(pathname)} replace/>
  const action=(name,path,fields,body,defaults)=><Action {...{name,path,fields,body,defaults,refresh:retry}}/>
