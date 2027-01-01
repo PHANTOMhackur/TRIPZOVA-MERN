@@ -92,8 +92,12 @@ vice versa after switching back.
 
 ## Owner launch steps (Render, MongoDB, Vercel)
 
-Rehearsed locally by `server/test/cutover.test.js`; never yet run against
-the live services. Names below are settings; enter values in the host's own
+Rehearsed locally by `server/test/cutover.test.js`, and on 1 January 2027 on a
+local copy of the live backup; never yet run against the live services. On that
+copy no index was blocked, old records stayed unchanged, and existing customer,
+partner and admin passwords still worked. Old bookings and cars are not shown
+by V2: cars must be registered and approved again. All five open old bookings
+had past travel dates; check again on launch day. Names below are settings; enter values in the host's own
 dashboard and never commit them.
 
 1. **Back up** the production database and confirm the backup can be restored.
@@ -118,7 +122,12 @@ dashboard and never commit them.
    `--create --confirm=<database name>` until it prints `READY`.
 4. **Deploy the API**, then check `https://api.tripzova.in/api/v2/capabilities`
    shows `inventoryMode: "v2"` and `payments: false`.
-5. **Staff:** every staff account enrols two-step login.
+5. **First admin:** the old admin account has no V2 permissions. In the Render
+   Shell, in `server/`, with that account's ID from the `users` collection:
+   `NODE_ENV= STAFF_OFFLINE_URI="$MONGO_URI" node createAdmin.js <ID> access,operations,content,finance,support,safety,settings /tmp/admin-code.txt`
+   Read the code with `cat /tmp/admin-code.txt`, then `rm` the file. Sign in,
+   enter the code under Verify for changes, press Enroll or rotate
+   authenticator, and keep the recovery codes safe. Other staff enrol after.
 6. **Website last:** replace `client/vercel.json` with the contents of
    `client/vercel.production.json` in the release commit, deploy to Vercel
    production, and run the smoke checks above.
