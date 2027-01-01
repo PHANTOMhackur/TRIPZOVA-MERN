@@ -1,0 +1,74 @@
+{
+ "version": "launch-2027-01",
+ "confirmation": "request",
+ "cashEnabled": true,
+ "quoteSec": 900,
+ "holdSec": 600,
+ "responseSec": 3600,
+ "contactSec": 3600,
+ "dutySec": 28800,
+ "restSec": 1800,
+ "turnaroundSec": 1800,
+ "commissionBps": 500,
+ "pinAttempts": 3,
+ "cancellation": [
+  {
+   "minSec": 0,
+   "feePaise": 10000
+  },
+  {
+   "minSec": 21600,
+   "feePaise": 0
+  }
+ ],
+ "ownerPolicy": {},
+ "rates": {},
+ "routes": {},
+ "vehicleCategories": [
+  {
+   "key": "hatchback",
+   "label": "Hatchback",
+   "active": true
+  },
+  {
+   "key": "sedan",
+   "label": "Sedan",
+   "active": true
+  },
+  {
+   "key": "premium-sedan",
+   "label": "Premium Sedan",
+   "active": true
+  },
+  {
+   "key": "compact-suv",
+   "label": "Compact SUV",
+   "active": true
+  },
+  {
+   "key": "suv",
+   "label": "SUV",
+   "active": true
+  },
+  {
+   "key": "muv",
+   "label": "MUV",
+   "active": true
+  },
+  {
+   "key": "luxury",
+   "label": "Luxury",
+   "active": true
+  },
+  {
+   "key": "tempo-traveller",
+   "label": "Tempo Traveller",
+   "active": true
+  },
+  {
+   "key": "minibus",
+   "label": "Minibus",
+   "active": true
+  }
+ ]
+}

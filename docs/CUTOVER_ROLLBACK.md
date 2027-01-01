@@ -131,3 +131,23 @@ dashboard and never commit them.
 6. **Website last:** replace `client/vercel.json` with the contents of
    `client/vercel.production.json` in the release commit, deploy to Vercel
    production, and run the smoke checks above.
+
+## Launching on Render's free plan
+
+The free plan has no Shell, so steps 3 and 5 run inside the build instead. A
+failed build leaves the old server running. Nothing here is approved yet:
+`docs/launch/policy.proposed.json` holds the proposed booking rules.
+
+1. Add the settings of step 2 in Render. Keep them unapplied until the switch.
+2. For the first V2 deploy only, set the Build Command to:
+   `npm ci && node scripts/check-indexes.js --create --confirm=test && NODE_ENV= STAFF_OFFLINE_URI="$MONGO_URI" node createAdmin.js <ADMIN ID> access,operations,content,finance,support,safety,settings /tmp/admin-code.txt && cat /tmp/admin-code.txt`
+   The one-time admin code then appears in the build log. Use it at once; it
+   stops working after one use.
+3. Straight afterwards set the Build Command back to
+   `npm ci && node scripts/check-indexes.js`. Left in place, every deploy would
+   reset the admin's authenticator.
+
+The free server sleeps when idle: the first visit is slow, and booking expiry,
+emails and alerts wait until it wakes. Practised on 1 January 2027 on a copy of
+the live data, including going back: the old server started, accepted a login
+and saved cars on the same database after the switch.
