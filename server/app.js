@@ -31,6 +31,8 @@ module.exports = function createApp(adapters={}) {
   app.use(require('./config/passport').initialize());
   const limit = max => rateLimit({windowMs:900000,max,standardHeaders:true,legacyHeaders:false});
   app.get('/',(req,res)=>res.json({success:true,health:'/api/health'}));
+  // Starts a sleeping free server by a normal page visit (client/src/wake.js).
+  app.get('/api/wake',(req,res)=>res.redirect(302,settings.origins[0]));
   app.get('/api/health',(req,res)=>res.json({success:true}));
   app.use('/api/contact',limit(12));
   app.use('/api',limit(300));

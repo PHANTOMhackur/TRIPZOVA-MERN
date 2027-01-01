@@ -147,6 +147,11 @@ failed build leaves the old server running. Nothing here is approved yet:
    `npm ci && node scripts/check-indexes.js`. Left in place, every deploy would
    reset the admin's authenticator.
 
+While asleep, Render answers website requests with a 429 page, so the client
+sends the visitor to `https://api.tripzova.in/api/wake`, which starts the server
+and returns (`client/src/wake.js`). Checks by script also see 429 until someone
+opens the site in a browser.
+
 The free server sleeps when idle: the first visit is slow, and booking expiry,
 emails and alerts wait until it wakes. Practised on 1 January 2027 on a copy of
 the live data, including going back: the old server started, accepted a login

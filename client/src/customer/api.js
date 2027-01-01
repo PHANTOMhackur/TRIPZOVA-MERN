@@ -1,4 +1,5 @@
 import axios from 'axios'
+import {asleep,wake} from '../wake'
 import {clearActorState} from '../utils/auth'
 const api = axios.create({baseURL:'/api/v2',withCredentials:true,timeout:15000})
 let refresh
@@ -12,6 +13,11 @@ export function renew(){
 }
 api.interceptors.response.use(r=>r,async e=>{
   const c=e.config
+  if(asleep(e.response?.status,e.response?.headers?.['content-type'])){
+    // Reading a page can wait for the server; a sent form stays on screen.
+    if(c?.method==='get'&&wake())return new Promise(()=>{})
+    e.response.data={code:'SERVER_ASLEEP'}
+  }
   if(e.response?.status===401 && c && !c.url.startsWith('/auth/')){
     if(!c.retried){
       try{await renew();return api({...c,retried:true})}
@@ -52,6 +58,7 @@ export function message(e){
     PDF_NOT_ALLOWED:'This PDF is locked or contains extras we cannot accept. Send a photo or an unlocked PDF.',
     SCANNER_UNAVAILABLE:'The virus check did not finish, so nothing was saved. Please try again in a few minutes.',
     PHOTO_STAGE_LIMIT:'Ten photos of this car are already waiting for review.',PHOTO_UPLOAD_DISABLED:'Photo upload is not available right now.',
+    SERVER_ASLEEP:'The booking service was resting. Your details were not sent. Open the site in a new tab, wait for it to load, then try again here.',
     INVALID_PHONE:'Enter a valid 10-digit Indian mobile number.',PHONE_ALREADY_VERIFIED:'Your mobile number is already verified.'}[data?.code]
   if(known)return known
   if(data?.code==='OUTSIDE_SERVICE_AREA')return 'This operator does not cover every stop. Change your journey or choose another operator.'

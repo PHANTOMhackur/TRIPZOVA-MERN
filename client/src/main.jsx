@@ -1,4 +1,5 @@
 import {renew} from './customer/api'
+import {asleep,wake,resume} from './wake.js'
 import {clearActorState} from './utils/auth'
 import ReactDOM from 'react-dom/client';
 import './styles/brand.css'
@@ -41,9 +42,11 @@ function bootFailure(message) {
   root.replaceChildren(text, retry);
 }
 async function boot(){
+  resume();
   let caps;
   try {
     const response = await fetch('/api/v2/capabilities', {cache:'no-store'});
+    if (asleep(response.status, response.headers.get('content-type')) && wake()) return;
     if (!response.ok) throw Error('unavailable');
     caps = await response.json();
   } catch {
