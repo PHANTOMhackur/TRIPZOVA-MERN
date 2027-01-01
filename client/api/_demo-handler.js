@@ -1715,7 +1715,7 @@ export default function handler(req, res) {
   }
 
   // ---- misc customer surfaces (honest empty demo states) -------------------
-  if (path === '/me/preferences') return send(200, method === 'POST' ? {ok: true} : {inApp: true, promotions: false});
+  if (path === '/me/preferences') return send(200, method === 'POST' ? {ok: true} : {inApp: true, email: true, sms: true, channels: {email: false, sms: false}, promotions: false});
   if (path === '/me/saved') {
     if (method === 'POST') {
       const same = x => x.kind === body.kind && (body.target ? x.target === body.target : JSON.stringify(x.places) === JSON.stringify(body.places));

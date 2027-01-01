@@ -7,6 +7,7 @@ import {command,money,when,label,submit} from './api'
 const groups={'Upcoming':['requested','confirmed','assigned'],'Active':['arrived','in_progress','dropped'],'Completed':['completed'],'Cancelled & rejected':['cancelled','rejected','expired']}
 import {AccountLinks,NoticePrefs,Records} from './Records'
 import {RoutePreview} from './Journey'
+import RouteMap from './RouteMap'
 import {Profile} from '../Controls'
 function List({notifications}){
   const [after,page]=useState(''),[filter,select]=useState('All'),[unreadOnly,setUnread]=useState(false),task=useTask()
@@ -76,6 +77,7 @@ function Detail({id,statusOnly=false}){
     {t.pin&&<><h3>Pickup PIN: {t.pin}</h3><p>Share only after checking your car and driver. Never share a banking OTP.</p></>}
     <Link to={'/booking-status?id='+id}>Booking status</Link><Link to={'/contact?trip='+t.bookingNumber}>Help or complaint</Link><button type="button" onClick={retry}>Refresh status</button></Summary>}>
     <Card><h2>{j.fromLabel||j.from} &rarr; {j.toLabel||j.to}</h2><p>{when(j.pickupAt)} {j.returnAt&&' · Return '+when(j.returnAt)}</p><p>{t.bookedVehicle?.vehicleName} · {j.riders} {j.riders===1?'rider':'riders'} · {j.bags} {j.bags===1?'bag':'bags'}</p><PaymentStatus trip={t}/></Card>
+    <RouteMap journey={j}/>
     <Actions trip={t} retry={retry}/>
     <PaymentDemo trip={t} retryTrip={retry}/>
     <Card>{t.quote.tour&&<h2>{t.quote.tour.title}</h2>}<RoutePreview legs={t.quote.legs}/><Fare quote={t.quote}/></Card><Card><h2>Trip timeline</h2>{t.events.map(e=><div className="line row" key={e.sequence}>{label(e.type)}<small>{when(e.createdAt)}</small></div>)}</Card>

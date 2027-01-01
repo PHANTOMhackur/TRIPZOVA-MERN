@@ -8,6 +8,7 @@ import {useAuth} from './context/AuthContext'
 import {Button,Card,Field,Loader,Alert,Modal,Fare,useRead,useTask} from './customer/ui'
 import {command,count as plural,label,money,place,when,submit} from './customer/api'
 import {ArrowUpRight,Activity,BarChart3,Bell,BookOpen,CalendarDays,CarFront,CircleUser,Clock,FileText,HandCoins,History as HistoryIcon,LayoutGrid,LifeBuoy,PenLine,RefreshCw,Route,Users,Wallet} from 'lucide-react'
+import RouteMap from './customer/RouteMap'
 import DashboardShell from './dashboard/DashboardShell'
 import './ops.css'
 
@@ -74,6 +75,7 @@ function Detail({id,d,partner,refresh}){
  const act=(name,key,fields)=><Action name={name} path={'/bookings/'+id+'/'+key} fields={fields} body={{expectedVersion:b.version}} onResult={r=>{if(r?.returnConflict)setConflict(r)}} refresh={()=>{retry();refresh()}}/>
  return <><Card dark><small>{b.bookingNumber} / {label(s)}</small><h2>{j.fromLabel||place(j.from)} to {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} / {b.bookedVehicle?.vehicleName}</p><p>{plural(j.riders,'passenger')}, {plural(j.bags,'bag')}</p>
  <Deadline at={s==='requested'?b.dispatchDue:b.assignmentState==='offered'?b.deadline:null}/></Card>
+ <RouteMap journey={j}/>
  {(conflict||b.returnConflict)&&<Card><Alert>Return conflict: the vehicle/driver ready time overlaps the next commitment. An operations exception case{(conflict?.exceptionCase||b.exceptionCase)?' ('+(conflict?.exceptionCase||b.exceptionCase)+')':''} was raised for manual dispatch review. The next trip has not been auto-released or reassigned; check Help/support cases and do not promise the next pickup time until dispatch confirms.</Alert></Card>}
  <Card><h2>Trip controls</h2>
  {b.assignmentState&&<p>Assignment: {b.assignmentState}</p>}

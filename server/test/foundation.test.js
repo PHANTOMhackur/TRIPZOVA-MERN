@@ -241,3 +241,21 @@ test('OAuth callback exchanges its proof via POST only and consumes state once',
   assert.equal(finish.headers.get('location'),origin+'/google-account-type');
   assert.ok(cookies(finish).includes('tz_signup='));
 });
+
+test('Google sign-in problems return a person to the login page with a reason',async t=>{
+  const passport=require('../config/passport');
+  const settings=app.locals.settingsV2;
+  settings.google=true;settings.callbackOrigin='https://api.example.invalid';
+  t.after(()=>{settings.google=false;settings.callbackOrigin=null;});
+  const visit=path=>fetch(base+path,{redirect:'manual',headers:{accept:'text/html,*/*'}});
+  assert.equal((await visit('/auth/google/callback?error=access_denied&state=x')).headers.get('location'),origin+'/login?google=cancelled');
+  assert.equal((await visit('/auth/google/callback?state=bad')).headers.get('location'),origin+'/login?google=failed');
+  const nonce=secret();
+  await Challenge.create({digest:digest(nonce),purpose:'verified',callbackProof:digest('proof'),identity:{email:user.email,googleId:'new'},expiresAt:new Date(Date.now()+60000)});
+  const linked=await fetch(base+'/auth/google/finish',{method:'POST',redirect:'manual',body:new URLSearchParams({proof:'proof'}),
+    headers:{origin:settings.callbackOrigin,cookie:'tz_state='+nonce,accept:'text/html'}});
+  assert.equal(linked.headers.get('location'),origin+'/login?google=existing');
+  assert.equal(cookies(linked).includes('tz_session'),false);
+  const single=passport.googleIdentity({id:'1',displayName:'Ismail',name:{givenName:'Ismail'},emails:[{value:'A@b.in',verified:true}]});
+  assert.equal(single.lastName,'Ismail');assert.equal(single.email,'a@b.in');
+});

@@ -169,17 +169,17 @@ export default function LocationInput({
       <button type="button" onClick={selectPin}>Choose on map</button>
       <dialog ref={dialog} aria-label={label+' map'} onClose={()=>{revision.current++;map.current=null}}>
         <p>Move the map to position the pin for {label}.</p>
-        <div style={{position:'relative'}}><div ref={canvas} style={{width:'min(76vw,560px)',height:'48vh'}}/>
+        <div style={{position:'relative'}}><div ref={canvas} style={{width:'100%',height:'48vh'}}/>
           <MapPin style={{position:'absolute',left:'50%',top:'50%',transform:'translate(-50%,-100%)',pointerEvents:'none'}} fill="white"/>
         </div>
         {pinError&&<p role="alert">{pinError}</p>}
-        <button type="button" onClick={confirmPin}>Use pin</button>
+        <button type="button" className="primary" onClick={confirmPin}>Use pin</button>
         <button type="button" onClick={()=>dialog.current.close()}>Cancel</button>
       </dialog>
     </>}
     {open && (items.length > 0 || loading || remoteFailed) &&
       <div className="location-menu">
-        {!googlePlacesEnabled&&text.trim().length>=3&&<button type="button" onClick={()=>suggest(text,true)}>Search OpenStreetMap</button>}
+        {(!googlePlacesEnabled||remoteFailed)&&text.trim().length>=3&&<button type="button" onClick={()=>suggest(text,true)}>Search OpenStreetMap</button>}
         <ul className="location-list" role="listbox" id={listId} aria-label={label + ' suggestions'}>
           {items.map((place, i) => {
             const TypeIcon = TYPE_ICON[place.type] || MapPin

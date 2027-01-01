@@ -177,7 +177,11 @@ define('TripShare','tripShares',{owner:ref('User'),booking:ref('Booking'),digest
 define('Passenger','privatePassengers',{booking:ref('Booking'),owner:ref('User'),name:String,phone:String,other:Boolean,instructions:String,requirements:String,notes:String,consentAt:Date},unique({booking:1}))
 define('RideReview','rideReviews',{booking:ref('Booking'),customer:ref('User'),partner:ref('User'),vehicle:ref('Vehicle'),rating:Number,body:String,status:String,reply:String,pendingReply:String,version},unique({booking:1}),[{partner:1,status:1,_id:-1}],[{vehicle:1,status:1,_id:-1}])
 define('ReviewReport','reviewReports',{review:id,actor:id,reason:String},unique({review:1,actor:1}))
-define('CustomerPrefs','customerPrefs',{owner:ref('User'),inApp:Boolean},unique({owner:1}))
+// One email or SMS owed to one person for one outbox event.
+define('Delivery','deliveries',{event:required(String),recipient:ref('User'),channel:{type:String,required:true,enum:['email','sms']},
+  destination:required(String),target:required(String),status:{type:String,default:'queued'},attempts:{type:Number,default:0},
+  nextRun:{type:Date,default:Date.now},sentAt:Date},unique({event:1,recipient:1,channel:1}),[{status:1,nextRun:1}])
+define('CustomerPrefs','customerPrefs',{owner:ref('User'),inApp:Boolean,email:Boolean,sms:Boolean},unique({owner:1}))
 define('RideCampaign','rideCampaigns',{code:required(String),enabled:Boolean,funder:String,partner:id,vehicle:id,from:String,to:String,starts:Date,ends:Date,minPaise:Number,capPaise:Number,fixedPaise:Number,bps:Number,limit:Number,perCustomer:Number,used:{type:Number,default:0},restoreOnCancel:Boolean,version},unique({code:1}))
 define('Redemption','rideRedemptions',{booking:id,campaign:id,customer:id,amountPaise:Number,state:String},unique({booking:1}),[{campaign:1,customer:1,state:1}])
 define('TourProduct','tourProducts',{partner:ref('User'),vehicle:ref('Vehicle'),title:String,category:String,itinerary:[String],inclusions:[String],exclusions:[String],places:[String],minutes:Number,capacity:Number,dates:[Date],pricePaise:Number,status:String,version,locks:{type:Number,default:0}},[{status:1,category:1,_id:-1}],[{partner:1,_id:-1}])

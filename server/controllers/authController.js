@@ -86,7 +86,18 @@ async function googleAuth(req,res,next) {
   set(req,res,'tz_state',nonce,lifetime);
   return passport.authenticate('google',{scope:['profile','email'],state,session:false})(req,res,next);
 }
+// A person is looking at these responses, so failures return to the sign-in
+// page with a reason instead of raw JSON. API clients still get the error.
+const toLogin=(req,res,reason)=>res.redirect(req.app.locals.settingsV2.origins[0]+'/login?google='+reason);
+const page=handler=>async(req,res,next)=>{
+  try { return await handler(req,res,next); }
+  catch (err) {
+    if (!req.get('accept')?.includes('text/html') || !err.publicCode) throw err;
+    return toLogin(req,res,err.publicCode==='EXPLICIT_LINK_REQUIRED'?'existing':'failed');
+  }
+};
 async function googleCallback(req,res,next) {
+  if (req.query.error === 'access_denied') return toLogin(req,res,'cancelled');
   const {state,code} = req.query;
   if (!req.app.locals.settingsV2.google || typeof state !== 'string' || !/^[a-f0-9]{64}$/.test(state) ||
       typeof code !== 'string' || !code) invalid();
@@ -94,6 +105,7 @@ async function googleCallback(req,res,next) {
     expiresAt:{$gt:new Date()}},{$set:{consumedAt:new Date()}});
   if (!challenge) invalid();
   return passport.authenticate('google',{session:false},(error,identity) => {
+    if ((error || !identity) && req.get('accept')?.includes('text/html')) return toLogin(req,res,'failed');
     if (error || !identity) return next(Object.assign(Error(),{status:401}));
     // Require both the starting browser cookie and the callback browser's proof.
     // A forwarded authorization link alone must never let its sender log in.
@@ -128,4 +140,4 @@ async function finish(req,res) {
   set(req,res,'tz_signup',nonce,lifetime);
   res.redirect(origin+'/google-account-type');
 }
-module.exports = { loginUser,loginWithPhoneOTP,verifyPhoneOTP,register,validatePassword,googleAuth,googleCallback,finish };
+module.exports = { loginUser,loginWithPhoneOTP,verifyPhoneOTP,register,validatePassword,googleAuth:page(googleAuth),googleCallback:page(googleCallback),finish:page(finish) };

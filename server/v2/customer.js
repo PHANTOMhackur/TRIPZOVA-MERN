@@ -116,11 +116,13 @@ router.post('/me/saved/:id/remove',...client,async(req,res)=>{
 })
 router.get('/me/preferences',...client,async(req,res)=>{
   const pref=await M.CustomerPrefs.findOne({owner:req.user._id})
-  res.json({inApp:pref?.inApp!==false,rewards:false,promotions:require('./products').enabled()})
+  res.json({inApp:pref?.inApp!==false,email:pref?.email!==false,sms:pref?.sms!==false,
+    channels:require('../services/messages').channels(),rewards:false,promotions:require('./products').enabled()})
 })
 router.post('/me/preferences',...client,async(req,res)=>{
-  check(typeof req.body.inApp==='boolean')
-  await M.CustomerPrefs.updateOne({owner:req.user._id},{$set:{inApp:req.body.inApp}},{upsert:true})
+  const body=req.body||{},keys=Object.keys(body)
+  check(keys.length&&keys.every(k=>['inApp','email','sms'].includes(k)&&typeof body[k]==='boolean'))
+  await M.CustomerPrefs.updateOne({owner:req.user._id},{$set:body},{upsert:true})
   res.json({saved:true})
 })
 async function owned(req){

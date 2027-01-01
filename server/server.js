@@ -6,7 +6,7 @@ async function start() {
   if (process.env.NODE_ENV === 'production') {
     require('mongoose').set('autoIndex', false).set('autoCreate', false);
   }
-  const app = require('./app')();
+  const app = require('./app')(require('./services/messages').adapters());
   await require('./v2/routes').prepare(app);
   await require('./config/database')();
   const mongoose = require('mongoose');

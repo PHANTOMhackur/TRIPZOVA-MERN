@@ -474,3 +474,11 @@
   .tz .brand:hover .tz-logo-mark,.tz .photos button:hover,.tz .primary:hover:not(:disabled){transform:none}
   .tz a,.tz button,.tz .photos img,.tz .box{transition:none}
 }
+
+/* Google sign-in and the route link: plain buttons that happen to be links */
+.tz.tz :is(.google-button,.map-link){display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:10px 18px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink,#1f3347);font-weight:650;text-decoration:none;transition:background .2s,border-color .2s}
+.tz.tz :is(.google-button,.map-link):hover{background:#eef8f5;border-color:#94cfc6}
+.tz .auth form>.google-button{justify-self:stretch}
+.tz .auth-or{display:flex;align-items:center;gap:12px;margin:0;color:var(--muted,#596273);font-size:13px}
+.tz .auth-or::before,.tz .auth-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.tz .route-map{display:block;width:100%;height:clamp(220px,38vw,340px);border:0;border-radius:14px;margin-bottom:14px}

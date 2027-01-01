@@ -3,6 +3,7 @@ const Booking=require('../models/Booking');
 const {Assignment,DriverProfile,Posting,Hold,Commitment,Outbox,Notification,BookingEvent,AuditLog,HelpCase,StaffAccess}=require('./models');
 const {transaction}=require('./transactions');
 const {release,fence}=require('./inventory');
+const messages=require('../services/messages');
 
 async function expire(now=new Date()){
   for(const h of await Hold.find({status:'held',expiresAt:{$lte:now}}).limit(100)){
@@ -86,7 +87,9 @@ async function deliver(){
         const essential=/^(safety\.|support\.escalated$|operations\.return-conflict$|assignment\.expired$|expired$|\/bookings\/[^/]+\/(cancel|recover-pin|assign|driver-decline)$)/.test(item.destination)
         const claimed=await Outbox.updateOne({_id:item._id,...due},{$set:{status:!essential&&prefs?.enabled===false?'suppressed':'delivered'}},{session:s});
         if(!claimed.matchedCount||(!essential&&prefs?.enabled===false))return;
-        for(const recipient of new Set(item.recipients.map(String))){
+        const recipients=[...new Set(item.recipients.map(String))];
+        await messages.queue(item,recipients,s);
+        for(const recipient of recipients){
           if(!essential&&await require('./models').CustomerPrefs.exists({owner:recipient,inApp:false}).session(s))continue
           await Notification.updateOne({recipient,event:item.event},{$setOnInsert:{type:item.destination,target:item.target,message:prefs?.templates?.[item.destination]}},{upsert:true,session:s});
         }
@@ -102,6 +105,12 @@ function start(){
     try{await expire();await escalate();await deliver();}catch{console.warn('{"event":"worker.retry"}');}
     setTimeout(tick,5000).unref();
   }
+  // Mail and SMS run apart so a slow provider never delays expiry.
+  async function send(){
+    try{await messages.sendDue();}catch{console.warn('{"event":"messages.retry"}');}
+    setTimeout(send,5000).unref();
+  }
   tick();
+  send();
 }
 module.exports={start,expire,deliver,escalate};

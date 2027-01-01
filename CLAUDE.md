@@ -18,6 +18,7 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - Payments are demo/test; live keys are refused; production forces `disabled`.
 - Commission default 5%, cap 7.5%. Do not activate policies, rates or service areas without the owner.
 - Never invent ratings, counts, availability or live tracking.
+- Booking email/SMS: `server/services/messages.js`, queued by the outbox worker as `Delivery` rows; sent only when live and allowed. Keep the PIN out, and SMS variables to 30 plain characters. Owner setup: `docs/GO_LIVE_SERVICES.md`.
 - Never commit `.env`. Never point local tools at production MongoDB.
 
 ## Commands

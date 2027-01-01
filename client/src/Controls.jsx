@@ -43,8 +43,8 @@ function PolicyFields({policy,update}){
    change({vehicleCategories:[...categories,{key,label:name,active:true}]})
    e.currentTarget.reset()
  }}><label>New category<input required name="label" maxLength={60}/></label><button type="submit">Add category to draft</button></form><Alert>{problem}</Alert></details>
- <details><summary>In-app notifications</summary>
- <label><input type="checkbox" checked={policy.notifications?.enabled!==false} onChange={e=>change({notifications:{templates:{},...policy.notifications,enabled:e.target.checked}})}/>Deliver in-app notifications</label>
+ <details><summary>Notifications</summary>
+ <label><input type="checkbox" checked={policy.notifications?.enabled!==false} onChange={e=>change({notifications:{templates:{},...policy.notifications,enabled:e.target.checked}})}/>Deliver booking notifications (in-app, email and SMS)</label>
  <form onSubmit={e=>{
    e.preventDefault()
    const {event,text}=Object.fromEntries(new FormData(e.currentTarget))

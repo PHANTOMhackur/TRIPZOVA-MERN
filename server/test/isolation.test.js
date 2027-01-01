@@ -107,7 +107,8 @@ test('A1/D2: vercel configs split production rewrite and carry security headers'
  const headers=Object.fromEntries(def.headers[0].headers.map(h=>[h.key,h.value]))
  assert.match(headers['Content-Security-Policy'],/frame-ancestors 'none'/)
  assert.equal(headers['X-Content-Type-Options'],'nosniff')
- assert.equal(headers['Referrer-Policy'],'no-referrer')
+ // Origin only, never a path: Google checks it against the key's allowed sites.
+ assert.equal(headers['Referrer-Policy'],'strict-origin')
  assert.match(headers['Permissions-Policy'],/camera=\(\)/)
  assert.match(headers['Strict-Transport-Security'],/max-age=\d+/)
  // Header CSP promotes the index.html meta policy directive-for-directive.

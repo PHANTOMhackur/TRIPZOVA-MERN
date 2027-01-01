@@ -29,10 +29,11 @@ export function History(){
 }
 export function NoticePrefs(){
  const read=useRead('/me/preferences'),task=useTask()
- return <Card><h2>Notification preferences</h2><Load read={read}>{d=><label className="inline"><input type="checkbox" disabled={task.busy} checked={d.inApp} onChange={e=>{
-  const inApp=e.target.checked
-  task.run(async()=>{await submit('/me/preferences',{inApp});read.retry()})
- }}/>Receive new in-app notices</label>}</Load><small>Turning this off keeps your history. Check trip status in My trips.</small><Alert>{task.error}</Alert></Card>
+ return <Card><h2>Notification preferences</h2><Load read={read}>{d=><>{[['inApp','Receive new in-app notices'],...(d.channels?.email?[['email','Booking updates by email']]:[]),...(d.channels?.sms?[['sms','Important booking updates by SMS']]:[])].map(([key,text])=><label className="inline" key={key}><input type="checkbox" disabled={task.busy} checked={d[key]} onChange={e=>{
+  const on=e.target.checked
+  task.run(async()=>{await submit('/me/preferences',{[key]:on});read.retry()})
+ }}/>{text}</label>)}
+ {!d.channels?.email&&!d.channels?.sms&&<p>Email and SMS updates are not switched on for this site yet.</p>}</>}</Load><small>Turning notices off keeps your history. Check trip status in My trips.</small><Alert>{task.error}</Alert></Card>
 }
 function Review({path,data,retry}){
  const task=useTask(),r=data.review
