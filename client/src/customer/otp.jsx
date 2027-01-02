@@ -36,6 +36,9 @@ export function OtpCheck({hidden=false}){
     {state==='loading'&&<p role="status">Loading the security check…</p>}
     {state==='failed'&&<p role="alert">The security check did not load. Turn off any ad blocker for this site, then reload the page.</p>}</div>
 }
+// MSG91's shared SMS does not name TRIPZOVA. Remove this note once our own
+// sender and text are approved (DLT) and chosen in the MSG91 widget.
+export const SmsNote=()=><p className="sms-note">The SMS comes from <b>CInfoS</b> and says <b>InfoT Portal</b>. That is your TRIPZOVA code.</p>
 export async function otp(method,value){
   if(!otpReady||!window[method])throw Error('otp-blocked')
   if(method==='sendOtp'){
