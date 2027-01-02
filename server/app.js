@@ -44,7 +44,11 @@ module.exports = function createApp(adapters={}) {
   app.get('/api/wake',(req,res)=>res.redirect(302,settings.origins[0]));
   app.get('/api/health',(req,res)=>res.json({success:true}));
   app.use('/api/contact',limit(12));
-  app.use('/api',limit(600));
+  // Open pages ask /pulse every few seconds (client/src/live.js). Many phones
+  // share one address, so those small questions have their own, higher limit.
+  const pulse=/^\/api\/v2\/pulse\/?$/,general=limit(600);
+  app.use('/api/v2/pulse',limit(3000));
+  app.use('/api',...general.map(run=>(req,res,next)=>pulse.test(req.originalUrl.split('?')[0])?next():run(req,res,next)));
   app.use(['/api/auth/login','/api/v2/auth/login','/api/auth/forgot-password','/api/v2/auth/forgot-password',
     '/api/auth/phone-login','/api/v2/auth/phone-login','/api/auth/reset-password','/api/v2/auth/reset-password'],
     rateLimit({windowMs:900000,max:10,keyGenerator:req=>{

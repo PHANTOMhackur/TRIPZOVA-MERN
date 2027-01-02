@@ -200,3 +200,21 @@ body .tz .offer.line>span{flex:1 1 auto}
   body .tz .workspace aside .workspace-nav a{min-height:48px;padding:0 13px;border:0;border-bottom:3px solid #0000;border-radius:0;background:none;color:var(--body);font-size:14.5px;gap:8px}
   body .tz .workspace aside .workspace-nav a[aria-current=page]{background:none;border-bottom-color:var(--action);color:#065a53}
 }
+
+/* Live updates: waiting counts in the side menu and the short "new" note. */
+body .tz.dash .dash-count{margin-left:auto;min-width:22px;padding:2px 7px;border-radius:11px;background:var(--action);color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center}
+body .tz.dash.compact .dash-count{position:absolute;right:4px;top:2px;min-width:18px;padding:0 5px}
+body .tz.dash .dash-link{position:relative}
+body .tz.dash .live-note{position:fixed;z-index:40;right:24px;top:84px;display:flex;align-items:center;gap:10px;max-width:min(360px,calc(100vw - 32px));padding:10px 10px 10px 16px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--action);border-radius:14px;box-shadow:0 18px 40px -18px #17203359}
+body .tz.dash .live-note a{font-weight:650}
+body .tz.dash .live-note .icon{width:36px;height:36px;min-height:36px;padding:0}
+@media(max-width:900px){body .tz.dash .live-note{right:16px;top:72px}}
+/* A report reads as a conversation. */
+body .tz .talk{list-style:none;margin:16px 0;padding:0;display:grid;gap:10px}
+body .tz .talk li{justify-self:start;max-width:min(560px,92%);padding:10px 14px;border-radius:14px;background:#f1f6f6;overflow-wrap:anywhere}
+body .tz .talk li[data-own]{justify-self:end;background:#e0f3ef}
+body .tz .talk p{margin:4px 0 0;white-space:pre-wrap}
+body .tz .talk small{color:var(--muted)}
+body .tz .case-head{justify-content:space-between}
+body .tz .case-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+body .tz .enquiry-text{white-space:pre-wrap;overflow-wrap:anywhere}

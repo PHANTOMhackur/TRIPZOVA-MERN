@@ -192,7 +192,7 @@ export function PapersChecked({review,refresh,approve}){
 }
 export function Attachments({type,target,staff=false}){
  const [open,set]=useState(false),path='/evidence/'+type+'/'+target,{data,retry,error}=useRead(open?path:null),task=useTask()
- return <details onToggle={e=>set(e.currentTarget.open)}><summary>Uploaded papers</summary>
+ return <details onToggle={e=>set(e.currentTarget.open)}><summary>{type==='case'?'Photos and files':'Uploaded papers'}</summary>
  {open&&!data&&!error&&<p role="status">Loading…</p>}
  {data&&!data.rows?.length&&<p role="status">No papers uploaded yet.</p>}
  {data?.rows.map(r=><div key={r._id}>{r.docType?r.docType+' · ':''}{r.status==='clean'?<a href={'/api/v2'+path+'/'+r._id}>Download</a>:r.status==='quarantine'?'Refused by the virus check':label(r.status)} · {when(r.expiresAt)} / {r.decision}

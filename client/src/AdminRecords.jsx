@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
-import {CarFront,FileText,IdCard,MapPin,Search,UserRound,Wallet} from 'lucide-react'
+import {CarFront,FileText,Mail,IdCard,MapPin,Search,UserRound,Wallet} from 'lucide-react'
 import DateTimePicker from './customer/DateTimePicker'
 import {Alert,Card,Loader,useRead,useTask} from './customer/ui'
 import {command,label,money,shortRef,submit,when} from './customer/api'
@@ -10,20 +10,21 @@ import {Ticket} from './Help'
 
 // Admin lists. People, cars, papers and trips are cards with one clear next
 // step; log-like records stay a table with plain headings and names.
-const WORDS={pending:'Waiting',rejected:'Refused',active:'Active',inactive:'Archived',suspended:'Paused',requested:'Waiting for partner',in_progress:'On trip',dropped:'Trip ended',not_applicable:'',invited:'Invited',submitted:'Joined'}
+const WORDS={new:'New',resolved:'Done',open:'Waiting for an answer',acknowledged:'Seen',pending:'Waiting',rejected:'Refused',active:'Active',inactive:'Archived',suspended:'Paused',requested:'Waiting for partner',in_progress:'On trip',dropped:'Trip ended',not_applicable:'',invited:'Invited',submitted:'Joined'}
 const word=s=>WORDS[s]??label(s)
 export const State=({value,text})=>value&&word(value)?<span className="state-chip" data-s={value}>{text||word(value)}</span>:null
 const day=s=>new Date(s).toLocaleDateString('en-IN',{dateStyle:'medium'})
-const TITLES={settings:'Prices and rules',menu:'Chatbot',accounts:'People',approvals:'Papers to check',fleet:'Cars',ledger:'Money records',events:'Trip history',jobs:'Failed messages',notices:'Message queue',denials:'Blocked attempts',documents:'Uploaded papers',duplicates:'Same number plates',health:'System health',reconcile:'Trip money check',members:'Team members',audit:'Staff activity',privacy:'Privacy requests',schedule:'Calendar',assignments:'Driver assignments',photos:'Car photos',staff:'Staff access','launch-invites':'Partner invites','launch-metrics':'Launch numbers','refund-reversal':'Refund commission','commission-agreements':'Commission deals'}
+const TITLES={settings:'Prices and rules',menu:'Chatbot',accounts:'People',enquiries:'Messages',approvals:'Papers to check',fleet:'Cars',ledger:'Money records',events:'Trip history',jobs:'Failed messages',notices:'Message queue',denials:'Blocked attempts',documents:'Uploaded papers',duplicates:'Same number plates',health:'System health',reconcile:'Trip money check',members:'Team members',audit:'Staff activity',privacy:'Privacy requests',schedule:'Calendar',assignments:'Driver assignments',photos:'Car photos',staff:'Staff access','launch-invites':'Partner invites','launch-metrics':'Launch numbers','refund-reversal':'Refund commission','commission-agreements':'Commission deals'}
 export const adminTitle=(name,fallback)=>TITLES[name]||fallback||label(name)
 const HINTS={accounts:'Everyone with an account. Approve new partners here, or block someone.',
   approvals:'Look at the original papers, tick what you saw, then approve. Do this before approving a car, driver or partner.',
   fleet:'A car can be approved after its papers are approved.',drivers:'A driver can be approved after their papers are approved and they joined a branch.',
-  bookings:'All trips, newest first.'}
-const SEARCH={accounts:'Search by first name',fleet:'Search by number plate',bookings:'Search by booking number',branches:'Search by branch name',support:'Search by topic',safety:'Search by topic'}
+  bookings:'All trips, newest first. New ones appear by themselves.',enquiries:'Sent from the Contact page by people who are not signed in. Answer by email or phone, then mark it done.',
+  support:'Reports from signed-in people. Your answer appears in their account.'}
+const SEARCH={accounts:'Search by first name',fleet:'Search by number plate',bookings:'Search by booking number',branches:'Search by branch name',enquiries:'Search by name',support:'Search by topic',safety:'Search by topic'}
 const STATES={accounts:['active','suspended','blocked'],approvals:['pending','approved','rejected'],fleet:['pending','approved','rejected'],drivers:['pending','approved','suspended','rejected'],
-  bookings:['requested','confirmed','assigned','arrived','in_progress','dropped','completed','cancelled','rejected','expired'],support:['open','acknowledged','escalated','resolved'],safety:['open','acknowledged','escalated','resolved']}
-const CARDS=['accounts','approvals','fleet','drivers','bookings']
+  bookings:['requested','confirmed','assigned','arrived','in_progress','dropped','completed','cancelled','rejected','expired'],enquiries:['new','resolved'],support:['open','acknowledged','escalated','resolved'],safety:['open','acknowledged','escalated','resolved']}
+const CARDS=['enquiries','accounts','approvals','fleet','drivers','bookings']
 
 function Filters({name,value,apply}){
   const states=STATES[name],search=SEARCH[name],extra=name!=='overview'
@@ -132,7 +133,16 @@ function Trip({r,names,refresh}){
     <Ask refresh={refresh} choices={[['requested','confirmed','assigned','arrived'].includes(r.state)&&{text:'Cancel booking',help:'The customer and partner are told, and the car becomes free again. This cannot be undone.',
       run:v=>command('/bookings/'+r._id+'/cancel',{reason:v.reason,expectedVersion:r.version},user.id)}]}/></Item>
 }
-const VIEWS={accounts:Person,approvals:Papers,fleet:Car,drivers:Driver,bookings:Trip}
+function Enquiry({r,refresh}){
+  const task=useTask(),set=status=>task.run(async()=>{await submit('/control/enquiries/'+r._id,{status});refresh()}),open=r.status!=='resolved'
+  return <Item icon={Mail} title={r.subject} sub={r.name+', '+when(r.createdAt)} chip={<State value={open?'pending':'resolved'} text={open?'New':'Done'}/>}>
+    <p className="enquiry-text">{r.message}</p><Facts rows={[['Email',r.email],['Phone',r.phone]]}/>
+    <div className="inline"><a className={open?'primary':'button'} href={'mailto:'+encodeURIComponent(r.email)+'?subject='+encodeURIComponent('Re: '+r.subject)}>Answer by email</a>{/^\+?[\d -]{8,}$/.test(r.phone||'')&&<a href={'tel:'+r.phone.replace(/[ -]/g,'')}>Call</a>}
+    <button type="button" disabled={task.busy} onClick={()=>set(open?'resolved':'new')}>{open?'Mark as done':'Open again'}</button></div><Alert>{task.error}</Alert></Item>
+}
+// Which changes reload each page at once (see live.js).
+const LIVE={bookings:['bookings'],approvals:['approvals'],fleet:['fleet','approvals'],drivers:['drivers','approvals'],accounts:['accounts'],support:['support'],safety:['safety'],enquiries:['enquiries'],overview:['bookings','approvals','fleet','drivers','accounts','support','safety','enquiries']}
+const VIEWS={enquiries:Enquiry,accounts:Person,approvals:Papers,fleet:Car,drivers:Driver,bookings:Trip}
 
 // Readable cells: names where the server knows them, short copyable IDs
 // otherwise. The full value stays available as title and for screen readers.
@@ -174,7 +184,7 @@ function Health({row:h}){
 // Overview: what needs an answer first, then the counts.
 function Overview({metrics}){
   const n=(i,key)=>metrics[i]?.find(r=>r._id===key)?.total||0
-  const todo=[['Trips waiting for a partner',n(2,'requested'),'/admin/bookings?state=requested'],['Papers to check',n(6,'pending'),'/admin/approvals'],['Partners waiting',n(7,'Partner applications'),'/admin/accounts'],['Cars waiting',n(7,'Pending vehicles'),'/admin/fleet?state=pending'],['Drivers waiting',n(7,'Pending drivers'),'/admin/drivers?state=pending'],['Open support and safety',metrics[4]?.reduce((a,r)=>a+r.total,0)||0,'/admin/support']]
+  const todo=[['Trips waiting for a partner',n(2,'requested'),'/admin/bookings?state=requested'],['Papers to check',n(6,'pending'),'/admin/approvals'],['Partners waiting',n(7,'Partner applications'),'/admin/accounts'],['Cars waiting',n(7,'Pending vehicles'),'/admin/fleet?state=pending'],['Drivers waiting',n(7,'Pending drivers'),'/admin/drivers?state=pending'],['Open support',n(4,'support'),'/admin/support'],['Open safety reports',n(4,'safety'),'/admin/safety'],['New contact messages',n(9,'new'),'/admin/enquiries?state=new']]
   const groups=[['People',0],['Cars',1],['Trips',2],['Money recorded',3,true],['Still to collect',8,true],['Messages',5]]
   return <><h2>To do</h2><div className="todo">{todo.map(([text,total,to])=><Link key={text} to={to} data-busy={total>0||undefined}><strong>{total}</strong><span>{text}</span></Link>)}</div>
     <h2>Numbers</h2><div className="metrics">{groups.map(([title,i,cash])=><Card key={title}><h3>{title}</h3>{!metrics[i]?.length&&<p role="status">Nothing yet.</p>}
@@ -184,14 +194,14 @@ export default function AdminRecords({name,children}){
   const [params]=useSearchParams(),[page,set]=useState(1)
   const [query,filter]=useState(()=>({state:STATES[name]?.includes(params.get('state'))?params.get('state'):name==='approvals'?'pending':''}))
   const clean=new URLSearchParams(Object.entries(query).filter(([,v])=>v).map(([k,v])=>[k,v.trim()])).toString()
-  const {data,error,retry}=useRead('/control/'+name+'?page='+page+(clean&&'&'+clean))
+  const {data,error,retry}=useRead('/control/'+name+'?page='+page+(clean&&'&'+clean),0,LIVE[name]||null)
   const names=data?.names||{},steps=data?.steps||{},View=VIEWS[name]
   return <><h1>{adminTitle(name)}</h1>{HINTS[name]&&<p className="page-hint">{HINTS[name]}</p>}
     {!['menu','settings','health','duplicates'].includes(name)&&<Filters name={name} value={query} apply={v=>{set(1);filter(v);retry()}}/>}
     {name==='ledger'&&<p><a href={'/api/v2/control/ledger?csv=1&'+clean}>Download this list (CSV)</a></p>}
     {error?<Card><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Card>:!data?<Loader/>:children?children({data,retry}):data.metrics?<Overview metrics={data.metrics}/>
       :!data.rows.length?<p role="status" className="empty-state">{query.state||query.search?'Nothing here. Choose “Show all” to see the rest.':'Nothing here yet.'}</p>
-      :['support','safety'].includes(name)?data.rows.map(item=><Ticket key={item._id+item.version} names={names} staff item={item} refresh={retry}/>)
+      :['support','safety'].includes(name)?data.rows.map(item=><Ticket key={item._id} names={names} staff item={item} refresh={retry}/>)
       :name==='health'?<Health row={data.rows[0]}/>
       :CARDS.includes(name)?<div className="items">{data.rows.map(r=><View key={r._id+(r.version??'')+(r.status||r.state||r.accountStatus||'')} r={r} names={names} steps={steps} refresh={retry}/>)}</div>
       :<Table name={name} names={names} refresh={retry} rows={data.rows}/>}

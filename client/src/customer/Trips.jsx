@@ -15,7 +15,7 @@ function List({notifications}){
   const [after,page]=useState(''),[filter,select]=useState('All'),[unreadOnly,setUnread]=useState(false),task=useTask()
   const query=notifications?'/notifications?limit=50'+(unreadOnly?'&unread=1':'')
     :'/bookings?limit=50'+(filter==='All'?'':'&state='+groups[filter].join(','))
-  const {data,error,retry}=useRead(query+(after?'&after='+after:''),30000)
+  const {data,error,retry}=useRead(query+(after?'&after='+after:''),30000,[notifications?'notices':'bookings'])
   const rows=data?.items
   const mark=(path)=>task.run(async()=>{await submit(path,{});retry()})
   return <Workspace title={notifications?'Notifications':'My trips'} side={<Summary className="summary-late"><h2>Going somewhere?</h2><Link to="/" className="primary">Plan another trip</Link><Link to="/contact">Contact support</Link></Summary>}>
@@ -66,7 +66,7 @@ function Actions({trip:t,retry}){
 import {History} from './Records'
 import PaymentDemo from './PaymentDemo'
 function Detail({id,statusOnly=false}){
-  const {data:t,error,retry}=useRead('/bookings/'+id,10000)
+  const {data:t,error,retry}=useRead('/bookings/'+id,10000,['bookings'])
   if(error)return <Workspace title="Trip unavailable"><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Workspace>
   if(!t)return <Workspace title="Loading trip"><Loader label="Loading trip details"/></Workspace>
   const j=t.quote.journey

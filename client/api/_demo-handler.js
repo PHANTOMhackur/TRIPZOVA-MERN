@@ -893,6 +893,8 @@ export default function handler(req, res) {
   const menu = () => ops.menu || defaultMenu();
   const visibleMenu = () => { const m = menu(); return {...m, nodes: m.nodes.filter(n => n.enabled && !n.archived && (!user || n.roles.includes(user.role === 'admin' ? 'customer' : user.role)))}; };
   if (path === '/help/menu' || path === '/help/public') return send(200, visibleMenu());
+  if (path === '/pulse') return send(200, {demo: true, areas: {}});
+  if (path === '/help/trips') return send(200, {demo: true, rows: trips().map(present).map(b => ({id: b._id || b.id, number: b.bookingNumber, pickupAt: b.pickupAt, state: b.state}))});
   if (path === '/help/cases') {
     if (!needUser()) return;
     if (method === 'POST') {
@@ -1248,6 +1250,7 @@ export default function handler(req, res) {
       ops.extra.audit = ops.extra.audit.slice(-10);
     }
     if (sub === 'photos') return send(200, {rows: [], more: false, nextCursor: null, demo: true});
+    if (sub === 'enquiries') return send(200, {demo: true, rows: []});
     if (sub === 'partners') return send(200, {demo: true, partners: Object.values(ACCOUNTS).filter(a => a.role === 'partner')
       .map(a => ({id: a.id, name: a.firstName + ' ' + a.lastName, business: '', status: a.partnerStatus || 'approved'}))});
     if (sub === 'me') return send(200, {scopes: STAFF_SCOPES, staffUntil: staffUntil(), demo: true});

@@ -9,6 +9,8 @@ import {Link,useNavigate} from 'react-router-dom'
 import {ChevronDown,LogOut,Menu,Search,X} from 'lucide-react'
 import {Logo} from '../customer/ui'
 import ErrorBoundary from '../components/ErrorBoundary.jsx'
+import LiveNews from './LiveNews.jsx'
+import {useAreas} from '../live'
 import './dashboard.css'
 
 const MOBILE='(max-width:900px)'
@@ -31,9 +33,11 @@ export default function DashboardShell({
   onSignOut,
   signOutDisabled=false,
   headerExtra=null,
+  news=null,          // {areaKey:{text,to}}: what to count and announce as it arrives
   children,
 }){
-  const [compact,collapse]=useState(false)
+  const [compact,collapse]=useState(false),areas=useAreas(Boolean(news))
+  const waiting=key=>news?.[key]&&areas[key]?.wait||0
   const [open,setOpen]=useState(false)
   const [query,setQuery]=useState(''),[unfold,setUnfold]=useState(false)
   const [mobile,setMobile]=useState(()=>typeof window!=='undefined'&&window.matchMedia(MOBILE).matches)
@@ -129,6 +133,7 @@ export default function DashboardShell({
                   aria-current={active?'page':undefined} onClick={()=>setOpen(false)}>
                   {Icon&&<Icon size={19} strokeWidth={active?2.4:2} aria-hidden="true"/>}
                   <span>{item.label}</span>
+                  {waiting(item.key)>0&&<b className="dash-count">{waiting(item.key)>99?'99+':waiting(item.key)}<span className="sr-only"> waiting</span></b>}
                 </Link>
               </li>
             })}
@@ -173,6 +178,7 @@ export default function DashboardShell({
       </header>
       <main id="dash-content" className="dash-content" tabIndex={-1}><ErrorBoundary where={activeKey}>{children}</ErrorBoundary></main>
     </div>
+    {news&&<LiveNews areas={areas} news={news}/>}
     {bottomItems.length>0&&<nav className="dash-bottom" aria-label={roleLabel+' quick navigation'}>
       {bottomItems.map(item=>{
         const Icon=item.icon
