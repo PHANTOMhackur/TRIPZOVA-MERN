@@ -1,4 +1,4 @@
-import {lazy,Suspense,useEffect,useState} from 'react'
+import {lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {Link,NavLink,useLocation,useNavigate} from 'react-router-dom'
 import {CarFront,MapPin,Plane,Clock3,CalendarDays,Route,Users,Search as Glass,ArrowUpRight,ArrowLeftRight,Headphones,ShieldCheck,ReceiptText,LocateFixed,ChevronRight,Luggage} from 'lucide-react'
 import {useAuth} from '../context/AuthContext'
@@ -7,6 +7,8 @@ import {Stops,Filters,Compare,Passenger,RoutePreview} from './Journey'
 import {Stars} from './Explore'
 import {command,money,when,submit,get,label,keyLabel,place,feeTiers} from './api'
 import LocationInput from './LocationInput'
+import DateTimePicker from './DateTimePicker'
+import './ride-grid.css'
 import {catalogToPlace,freeTextPlace,placeKey,placeParams,samePlace,searchLocalPlaces} from './places'
 const tabs=[['City ride',CarFront,'/'],['Outstation',Route,'/outstation'],['Airport',Plane,'/airport'],['Rentals',Clock3,'/rentals']]
 const names={category:'Category',model:'Specific model',exact:'Exact vehicle'}
@@ -17,8 +19,11 @@ const journeys=[['Mumbai','The coast, the harbour, the city'],['Ahmedabad','Step
 const services=[[CarFront,'City ride','Pick-up now or later, within the areas operators cover.','/'],[Route,'Outstation','One way or round trip, with stops along the route.','/outstation'],[Plane,'Airport transfer','Schedule your pick-up around your flight.','/airport'],[Clock3,'Hourly rental','Keep the vehicle and driver for as long as you need.','/rentals']]
 const steps=[['Tell us the journey','Pick-up, drop-off, any stops, and how many people and bags.'],['Compare real offers','See operators that serve your route, with the full fare laid out.'],['Book and travel','Reserve the vehicle, then follow your booking from your account.']]
 const faqs=[['Do I drive the car myself?','No. Every TRIPZOVA trip comes with a driver from a local operator.'],['When do I see the price?','Before you book. Each offer shows its total and every charge that makes it up.'],['What does cancelling cost?','The cancellation fees for your trip are shown on the review page before you confirm.'],['How do I pay?','Your available payment options appear at checkout. Cash is offered when the operator accepts it.'],['I can’t find a vehicle for my route. Why?','You can search any address in India, but an operator has to serve that route at that time. Try another time or vehicle type.']]
+// Google's own free route link: no key, opens Google Maps in a new tab.
+const mapPoint=p=>p.lat!=null&&p.lng!=null?p.lat+','+p.lng:p.label+', India'
+const mapsRoute=(a,b)=>'https://www.google.com/maps/dir/?'+new URLSearchParams({api:1,travelmode:'driving',origin:mapPoint(a),destination:mapPoint(b)})
 function Picker({title,icon:Icon,value,change,items,placeholder}){
-  return <label className="picker">{Icon&&<Icon size={20}/>}<span>{title}<select aria-label={title} required value={value} onChange={e=>change(e.target.value)}><option value="">{placeholder||'Choose'}</option>{items.map(([v,text])=><option key={v} value={v}>{text}</option>)}</select></span></label>
+  return <label className="picker">{Icon&&<Icon size={20}/>}<span><span className="picker-title">{title}</span><select aria-label={title} required value={value} onChange={e=>change(e.target.value)}><option value="" disabled hidden>{placeholder||'Choose'}</option>{items.map(([v,text])=><option key={v} value={v}>{text}</option>)}</select></span></label>
 }
 export function Countdown({expiresAt,children}){
   const [now,set]=useState(Date.now)
@@ -31,6 +36,15 @@ function Planner({catalog,mode}){
   const nav=useNavigate(),places=catalog.data?.places||[],vehicles=catalog.data?.vehicles||[]
   const [f,set]=useState(()=>({timing:'immediate',trip:'one_way',...read('search'),...(mode==='/'?{}:{timing:'scheduled',trip:mode==='/rentals'?'rental':'one_way'}),...state?.plan}))
   const [more,show]=useState(mode!=='/'||Boolean(f.kind&&f.kind!=='category')),change=k=>value=>set(s=>({...s,[k]:value}))
+  // One planner serves every journey tab. Changing tab adjusts it in place, so
+  // typed places survive and the 3D hero is not rebuilt.
+  const shownMode=useRef(mode)
+  useEffect(()=>{
+    if(shownMode.current===mode)return
+    shownMode.current=mode
+    set(s=>({...s,timing:mode==='/'?'immediate':'scheduled',trip:mode==='/rentals'?'rental':'one_way'}))
+    show(mode!=='/')
+  },[mode])
   const kind=f.kind||'category'
   const options=vehicles.map(v=>[kind==='exact'?v._id:v[kind+'Key'],kind==='exact'?v.vehicleName+' · '+v._id.slice(-5):keyLabel(v[kind+'Key'])]).filter(([v])=>v)
   // 'any' is offered only when the service says it accepts it.
@@ -64,11 +78,12 @@ function Planner({catalog,mode}){
         <Picker title="Passengers" icon={Users} value={f.riders||1} items={Array.from({length:16},(_,i)=>[i+1,(i+1)+' rider'+(i?'s':'')])} change={v=>change('riders')(Number(v))}/>
         <Button type="submit" disabled={!choices.length||sameLocations||!fromPlace||!toPlace}><Glass size={18} aria-hidden="true"/>Find rides</Button>
       </div>
-      <button type="button" className="text" aria-expanded={more} onClick={()=>show(!more)}>{more?'Fewer options':'Journey, luggage & vehicle options'} <ChevronRight size={15}/></button>
+      <div className="plan-line"><button type="button" className="text" aria-expanded={more} onClick={()=>show(!more)}>{more?'Fewer options':'Journey, luggage & vehicle options'} <ChevronRight size={15}/></button>
+      {!fromPlace||!toPlace||sameLocations?<span>See route on Google Maps</span>:<a target="_blank" rel="noreferrer" href={mapsRoute(fromPlace,toPlace)}>See route on Google Maps <ArrowUpRight size={15} aria-hidden="true"/></a>}</div>
       <div className="options">
-        {f.timing==='scheduled'&&<Field title="Pickup time" type="datetime-local" min={local(Date.now())} value={local(f.pickupAt)} onChange={e=>change('pickupAt')(e.target.value)}/>}
+        {f.timing==='scheduled'&&<DateTimePicker title="Pickup time" min={local(Date.now())} value={local(f.pickupAt)} onChange={e=>change('pickupAt')(e.target.value)}/>}
         {more&&<Picker title="Journey" value={f.trip} change={change('trip')} items={[['one_way','One way'],['round_trip','Round trip'],['rental','Hourly rental']]}/>}
-        {f.trip==='round_trip'&&<Field title="Return time" type="datetime-local" value={local(f.returnAt)} onChange={e=>change('returnAt')(e.target.value)}/>}
+        {f.trip==='round_trip'&&<DateTimePicker title="Return time" min={local(f.pickupAt||Date.now())} value={local(f.returnAt)} onChange={e=>change('returnAt')(e.target.value)}/>}
         {f.trip==='rental'&&<Field title="Rental minutes" type="number" min="1" value={f.minutes??60} onChange={e=>change('minutes')(e.target.value)}/>}
         {more&&<><Field title="Bags" type="number" min="0" value={f.bags??0} onChange={e=>change('bags')(e.target.value===''?'':Number(e.target.value))}/>
         <Picker title="Vehicle promise" items={Object.entries(names)} value={kind} change={v=>set({...f,kind:v,key:''})}/>
@@ -111,16 +126,16 @@ function Offers({x:original}){
       save('checkout',{actor:user.id,quote,v});nav('/booking')
     })
   }
-  return <Workspace title="Compare rides" side={<Summary><h2>{x.fromPlace?.label||label(x.from)} → {x.toPlace?.label||label(x.to)}</h2><p>{x.pickupAt?when(x.pickupAt):'As soon as available'} · {x.riders} {x.riders===1?'rider':'riders'} · {x.bags} {x.bags===1?'bag':'bags'}</p><p>{names[x.kind]}: {keyLabel(x.key)}</p><Link className="primary" to="/">Edit journey</Link></Summary>}>
+  return <Workspace title="Compare rides" className="workspace-results" side={<Summary><h2>{x.fromPlace?.label||label(x.from)} → {x.toPlace?.label||label(x.to)}</h2><p>{x.pickupAt?when(x.pickupAt):'As soon as available'} · {x.riders} {x.riders===1?'rider':'riders'} · {x.bags} {x.bags===1?'bag':'bags'}</p><p>{names[x.kind]}: {keyLabel(x.key)}</p><Link className="primary" to="/">Edit journey</Link></Summary>}>
     <Filters x={original} apply={(plan,f)=>{set('');journey(plan);filter(f);compare([])}}/>
     <Compare items={selected}/>{data?.items?.length>1&&<label className="ride-sort">Sort this page<select value={sort} onChange={e=>orderBy(e.target.value)}><option value="recommended">Original order</option><option value="low">Lowest fare</option><option value="high">Highest fare</option><option value="seats">Most seats</option></select></label>}
     <Alert>{error||task.error}</Alert>{error?<button type="button" onClick={retry}>Retry search</button>:!data?<Loader label="Loading rides"/>:<Card><h2 className="visually-hidden">Available rides</h2><p role="status">{data.items.length?data.items.length+' ride'+(data.items.length===1?'':'s')+' on this page':''}</p>
     {!data.items.length&&<p role="status" className="empty-state">{data.nextCursor?'No matches on this page. Continue to more rides.':data.reason==='OUTSIDE_SERVICE_AREA'?'No operator on this page covers all stops. Try a different pickup or destination.':'No cars available for this journey. Try another time or vehicle.'}</p>}
-    {[...data.items].sort((a,b)=>sort==='low'?a.totalPaise-b.totalPaise:sort==='high'?b.totalPaise-a.totalPaise:sort==='seats'?b.seats-a.seats:0).map(v=><article className="ride-option" key={v.vehicleId}><button type="button" className="offer line" disabled={task.busy} onClick={()=>select(v)}><RidePhoto vehicle={v}/><span className="ride-info"><b>{v.name}</b><small>{v.operator||'Operator name unavailable'} · {keyLabel(v.category||v.model)}</small><span className="chips"><i><Users size={14} aria-hidden="true"/>{v.seats} seats</i><i><Luggage size={14} aria-hidden="true"/>{v.bags} bags</i>{v.ac&&<i>{v.ac==='ac'?'AC':label(v.ac)}</i>}{v.features.filter(f=>f.toLowerCase()!==v.ac?.toLowerCase()).map(f=><i key={f}>{label(f)}</i>)}</span></span><span className="ride-price"><strong>{money(v.totalPaise)}</strong><small>total fare</small><span className="ride-cta">Choose</span></span></button>
+    {data.items.length>0&&<div className="ride-grid">{[...data.items].sort((a,b)=>sort==='low'?a.totalPaise-b.totalPaise:sort==='high'?b.totalPaise-a.totalPaise:sort==='seats'?b.seats-a.seats:0).map(v=><article className="ride-option" key={v.vehicleId}><button type="button" className="offer line" disabled={task.busy} onClick={()=>select(v)}><RidePhoto vehicle={v}/><span className="ride-info"><b>{v.name}</b><small>{v.operator||'Operator name unavailable'} · {keyLabel(v.category||v.model)}</small><span className="chips"><i><Users size={14} aria-hidden="true"/>{v.seats} seats</i><i><Luggage size={14} aria-hidden="true"/>{v.bags} bags</i>{v.ac&&<i>{v.ac==='ac'?'AC':label(v.ac)}</i>}{v.features.filter(f=>f.toLowerCase()!==v.ac?.toLowerCase()).map(f=><i key={f}>{label(f)}</i>)}</span></span><span className="ride-price"><strong>{money(v.totalPaise)}</strong><small>total fare</small><span className="ride-cta">Choose</span></span></button>
     <Stars rating={v.rating}/><div className="inline">
     <Link to={'/vehicles/'+v.vehicleId}>Vehicle details</Link><Link to={'/operators/'+v.partner}>Operator profile</Link>
     <label className="inline"><input type="checkbox" aria-label={'Compare '+v.name} checked={selected.some(r=>r.vehicleId===v.vehicleId)} disabled={selected.length>=3&&!selected.some(r=>r.vehicleId===v.vehicleId)} onChange={e=>compare(e.target.checked?[...selected,v]:selected.filter(r=>r.vehicleId!==v.vehicleId))}/>Compare</label></div>
-    <details><summary>Route &amp; charges</summary><RoutePreview legs={v.legs}/><Fare quote={v} title="Quoted charges"/></details></article>)}
+    <details><summary>Route &amp; charges</summary><RoutePreview legs={v.legs}/><Fare quote={v} title="Quoted charges"/></details></article>)}</div>}
     {data.unverified>0&&<p role="status" className="warning">{data.unverified} more vehicle{data.unverified===1?'':'s'} could not be checked because route information is temporarily unavailable. <button type="button" onClick={retry}>Check again</button></p>}
     {data.nextCursor&&<button type="button" onClick={()=>set(data.nextCursor)}>More rides</button>}{after&&<button type="button" onClick={()=>set('')}>First page</button>}</Card>}
   </Workspace>
@@ -175,5 +190,5 @@ export default function Search(){
   const x=read('search')
   if(pathname==='/booking')return <Review user={user}/>
   if(pathname==='/vehicles'&&x)return <Offers x={x}/>
-  return <Planner key={pathname} mode={pathname} catalog={catalog}/>
+  return <Planner mode={pathname} catalog={catalog}/>
 }

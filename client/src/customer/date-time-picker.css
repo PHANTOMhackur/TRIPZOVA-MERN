@@ -1,0 +1,81 @@
+/* Date box, and the calendar it opens. Shared by customer, partner, driver and admin pages. */
+.tzdp-field { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.tzdp-label { font-size: 14px; font-weight: 700; color: var(--navy, #1f3347); }
+.tzdp-wrap { position: relative; }
+body .tz.tz .tzdp-wrap .tzdp-trigger:not(#_) {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; height: var(--control, 52px); min-height: 0; padding: 0 13px 0 14px; margin: 0;
+  border: 1px solid var(--stroke, #e1ebe8); border-radius: 13px; background: #fff; box-shadow: none;
+  color: var(--navy, #1f3347); font-size: 16px; font-weight: 650; text-align: left; cursor: pointer; position: relative; z-index: 1;
+}
+body .tz.tz .tzdp-wrap .tzdp-trigger:not(#_):hover { border-color: #94cfc6; background: #fff; }
+body .tz.tz .tzdp-wrap .tzdp-trigger:not(#_):focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px #39b9ad59; }
+.tzdp-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tzdp-trigger.is-empty span { color: var(--subtle, #596273); font-weight: 500; }
+.tzdp-trigger svg { flex: none; fill: none; stroke: var(--action, #076d65); stroke-width: 2; stroke-linecap: round; }
+.tzdp-wrap .tzdp-native.tzdp-native.tzdp-native:not(#_) {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0;
+  border: 0; opacity: 0; pointer-events: none;
+}
+
+.tzdp {
+  width: min(600px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; margin: auto;
+  border: 1px solid #d3e6e2; border-radius: 26px; overflow: hidden auto; background: #fff;
+  color: var(--navy, #1f3347); font-family: var(--tz-font, 'Inter Variable', Inter, system-ui, sans-serif);
+  box-shadow: 0 34px 80px -20px #1b484566;
+}
+.tzdp * { box-sizing: border-box; }
+.tzdp::backdrop { background: #1f334752; backdrop-filter: blur(3px); }
+.tzdp button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; transition: background-color .15s, border-color .15s, color .15s; }
+.tzdp button:disabled { cursor: not-allowed; }
+.tzdp button:focus-visible { outline: 3px solid #39b9ad; outline-offset: 2px; }
+.tzdp-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 14px; font-size: 20px; letter-spacing: -.02em; background: linear-gradient(160deg, #e3f6f1, #fff 85%); }
+.tzdp-head button, .tzdp-month button {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0 0 3px;
+  border: 1px solid #d3e6e2; border-radius: 50%; background: #fff; color: var(--action, #076d65); font-size: 24px; line-height: 1;
+}
+.tzdp-head button:hover, .tzdp-month button:hover:not(:disabled) { background: #ddf3ee; }
+.tzdp-month button:disabled { opacity: .35; }
+.tzdp-quick { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 22px 6px; }
+.tzdp-quick button { min-height: 40px; padding: 0 16px; border: 1px solid #cfe5e0; border-radius: 99px; background: #fff; font-size: 14px; font-weight: 650; }
+.tzdp-quick button:hover { background: #eaf7f4; }
+.tzdp .tzdp-quick button[aria-pressed="true"] { border-color: var(--action, #076d65); background: #dff4ef; color: #065a53; }
+.tzdp-panes { display: grid; grid-template-columns: minmax(0, 1fr) 156px; gap: 24px; padding: 12px 22px; }
+.tzdp-panes.is-date { grid-template-columns: minmax(0, 1fr); }
+.tzdp-month { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tzdp-jump { display: flex; gap: 6px; flex: 1; min-width: 0; justify-content: center; }
+body .tzdp .tzdp-jump select:not(#_):not(#_) { width: auto; min-width: 0; height: 44px; min-height: 44px; padding-left: 12px; padding-right: 8px; gap: 4px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+/* Six rows always fit, so the month never changes the height of the window. */
+.tzdp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.tzdp-grid:not(.tzdp-week) { grid-auto-rows: 44px; align-content: start; min-height: 274px; }
+.tzdp-week { margin-bottom: 4px; font-size: 12px; font-weight: 700; color: var(--subtle, #596273); }
+.tzdp-day { height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tzdp-day:hover:not(:disabled) { background: #e3f6f1; }
+.tzdp-day:disabled { color: #a9b4bb; font-weight: 400; }
+.tzdp-day.is-today { box-shadow: inset 0 0 0 1.5px #39b9ad; }
+.tzdp .tzdp-day[aria-pressed="true"], .tzdp .tzdp-slots button[aria-pressed="true"] { border-color: #0000; background: linear-gradient(180deg, #0b8277, #076d65); color: #fff; box-shadow: 0 8px 16px -8px #076d65b3; }
+.tzdp-times { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.tzdp-times > b { height: 44px; display: flex; align-items: center; }
+.tzdp-slots { display: grid; gap: 6px; flex: 1 1 0; min-height: 200px; overflow-y: auto; overscroll-behavior: contain; padding: 3px; scrollbar-width: thin; scrollbar-color: #b9d8d2 #0000; }
+.tzdp-slots button { min-height: 44px; border: 1px solid var(--stroke, #e1ebe8); border-radius: 12px; background: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.tzdp-slots button:hover:not(:disabled) { border-color: #94cfc6; background: #eaf7f4; }
+.tzdp-slots button:disabled { color: #a9b4bb; background: #f6f9f8; }
+.tzdp-foot { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 10px 22px 20px; background: #fff; }
+.tzdp .tzdp-done { flex: 1; min-height: 52px; border: 0; border-radius: 14px; background: linear-gradient(180deg, #0b8277, #076d65); color: #fff; font-weight: 700; }
+.tzdp .tzdp-done:hover:not(:disabled) { background: #065a53; }
+.tzdp .tzdp-done:disabled { background: #d9e6e3; color: #4b5b66; }
+.tzdp .tzdp-clear { min-height: 52px; padding: 0 20px; border: 1px solid #cfe5e0; border-radius: 14px; background: #fff; color: var(--action, #076d65); font-weight: 650; }
+
+@media (max-width: 560px) {
+  .tzdp { width: 100vw; margin: auto 0 0; border-width: 1px 0 0; border-radius: 26px 26px 0 0; max-height: 96dvh; }
+  .tzdp-head { padding: 12px 16px 8px; }
+  .tzdp-quick, .tzdp-panes { padding-inline: 16px; }
+  .tzdp-panes { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tzdp-grid:not(.tzdp-week) { grid-auto-rows: 42px; min-height: 262px; }
+  .tzdp-day { height: 42px; }
+  .tzdp-times { gap: 6px; }
+  .tzdp-times > b { height: auto; }
+  .tzdp-slots { display: flex; flex: none; min-height: 0; overflow: auto hidden; padding-bottom: 8px; }
+  .tzdp-slots button { flex: 0 0 auto; padding: 0 14px; }
+  .tzdp-foot { padding: 8px 16px calc(14px + env(safe-area-inset-bottom)); }
+}

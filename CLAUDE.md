@@ -9,7 +9,8 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - `client/src/pages`, `client/public/legacy`: old pages, not imported. Do not extend.
 
 ## Design
-- Tokens: `styles/brand.css`. Composition, depth and motion: `styles/experience.css` (loads last). Light teal/navy, Inter. Keep surfaces light: no dark panels, header or footer. Three button kinds only: `.primary`, plain `button`, `.text`. Ripple and card glow: `src/motion.js`. Entrance motion must not move sideways (it widens phone pages).
+- Menus and date boxes: `styles/controls.css` (loads last; real `<select>`, one 52px height) and `customer/DateTimePicker.jsx`. Use these, not native date inputs. Buttons never move on hover or press.
+- Tokens: `styles/brand.css`. Composition, depth and motion: `styles/experience.css`. Light teal/navy, Inter. Keep surfaces light: no dark panels, header or footer. Three button kinds only: `.primary`, plain `button`, `.text`. Ripple and card glow: `src/motion.js`. Entrance motion must not move sideways (it widens phone pages).
 - Hero vehicle: `scene/vehicle.js`, three.js, loaded only when the scene may run. It draws `public/travel/hero-car.glb` (textured, meshopt), a reduced CC BY 4.0 Innova Zenix model: keep the credit on the About page and in `public/travel/CREDITS.md`. The CSP blocks WebAssembly and blob: fetches, hence the plain JS decoder and `TextureLoader`. Static `public/travel/hero-vehicle.webp` is shown for reduced motion, save-data, weak devices and no WebGL. Never present it as a partner's car.
 
 ## Rules

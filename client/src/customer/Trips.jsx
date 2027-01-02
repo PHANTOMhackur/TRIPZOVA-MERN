@@ -4,6 +4,7 @@ import {CalendarDays,Bell} from 'lucide-react'
 import {useAuth} from '../context/AuthContext'
 import {Alert,Button,Card,Fare,Field,Loader,Modal,PaymentStatus,Summary,Workspace,useRead,useTask} from './ui'
 import {command,money,when,label,submit} from './api'
+import DateTimePicker from './DateTimePicker'
 const groups={'Upcoming':['requested','confirmed','assigned'],'Active':['arrived','in_progress','dropped'],'Completed':['completed'],'Cancelled & rejected':['cancelled','rejected','expired']}
 import {AccountLinks,NoticePrefs,Records} from './Records'
 import {RoutePreview} from './Journey'
@@ -54,7 +55,7 @@ function Actions({trip:t,retry}){
     {['requested','confirmed','assigned','arrived'].includes(t.state)&&<button type="button" onClick={()=>set('cancel')}>Review cancellation</button>}</div>
     {!dialog&&feedback}
     {dialog&&<Modal title={dialog==='change'?'Change pickup':'Cancel this trip?'} close={()=>set(null)}>
-      {dialog==='change'?<form onSubmit={change}><p>Your current reservation stays in place until you accept the new quote.</p><Field title="New pickup" name="pickupAt" type="datetime-local"/>{t.quote.journey.returnAt&&<Field title="Return time" name="returnAt" type="datetime-local"/>}<Field title="Reason or flight delay details" name="reason" maxLength={300}/><Button type="submit" disabled={task.busy}>Request new quote</Button></form>:
+      {dialog==='change'?<form onSubmit={change}><p>Your current reservation stays in place until you accept the new quote.</p><DateTimePicker title="New pickup" name="pickupAt"/>{t.quote.journey.returnAt&&<DateTimePicker title="Return time" name="returnAt"/>}<Field title="Reason or flight delay details" name="reason" maxLength={300}/><Button type="submit" disabled={task.busy}>Request new quote</Button></form>:
       preview.error?<Alert>{preview.error}</Alert>:!preview.data?<Loader label="Loading cancellation fees"/>:<form onSubmit={e=>{e.preventDefault();act('cancel',{reason:e.currentTarget.reason.value,feePaise:preview.data.feePaise})}}>
         <p>Fee: {money(preview.data.feePaise)} · Refund due: {money(preview.data.refundPaise)}</p><Field title="Reason for cancelling" name="reason" maxLength={300}/><Button type="submit" disabled={task.busy||preview.data.version!==t.version}>Confirm cancellation</Button>
         {preview.data.version!==t.version&&<button type="button" onClick={preview.retry}>Update fees</button>}

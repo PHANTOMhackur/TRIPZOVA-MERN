@@ -1,0 +1,64 @@
+/*
+  Car results: 4 per row on large screens, 3 on laptops, 2 on tablets and phones.
+  Loaded with the search page, after the main styles. Repeated .ride-grid beats the older
+  ".workspace:not(.workspace-solo) .ride-option ..." rules without !important.
+*/
+
+/* Results page uses the full width: trip details on top, cars below. */
+.tz .workspace.workspace-results { display: block; }
+.tz .workspace-results > aside { display: none; }
+.tz .workspace.workspace-results .columns { display: flex; flex-direction: column; gap: 18px; }
+.tz .workspace-results .columns > * { width: 100%; }
+.tz .workspace-results .columns > :last-child:not(:first-child) {
+  order: -1; position: static;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 20px;
+  padding: 18px 22px;
+}
+.tz .workspace-results .columns > :last-child:not(:first-child) > * { grid-column: 1; margin: 0; }
+.tz .workspace-results .columns > :last-child:not(:first-child) > h2 { font-size: clamp(18px, 2vw, 24px); }
+.tz .workspace-results .columns > :last-child:not(:first-child) > .primary { grid-column: 2; grid-row: 1 / span 4; width: auto; }
+
+.tz .ride-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 14px; }
+@media (min-width: 900px) { .tz .ride-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1240px) { .tz .ride-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+body .tz .ride-grid.ride-grid .ride-option { display: flex; flex-direction: column; margin: 0; padding: 0 0 12px; }
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .ride-option .offer {
+  display: flex; flex-direction: column; align-items: stretch; flex: 1; gap: 0; padding: 0; text-align: left;
+}
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .offer .ride-photo {
+  flex: none; width: 100%; max-width: none; height: auto; min-height: 0; margin: 0; border-radius: 0; aspect-ratio: 16 / 10; object-fit: cover;
+}
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .offer .ride-info {
+  flex: 1 1 auto; width: 100%; padding: 14px 16px 8px; align-content: start;
+}
+body .tz .ride-grid .ride-info b { font-size: 17px; line-height: 1.25; }
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .offer .ride-price {
+  flex: none; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; justify-items: start; gap: 0 8px; padding: 6px 16px 12px;
+}
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .ride-price strong { grid-area: 1 / 1; font-size: 21px; }
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .ride-price small { grid-area: 2 / 1; }
+body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .ride-price .ride-cta { grid-area: 1 / 2 / 3 / 3; flex: none; margin: 0; padding: 10px 16px; text-align: center; }
+body .tz .ride-grid.ride-grid .ride-option > :not(.offer) { margin-inline: 16px; }
+body .tz .ride-grid .ride-option > .inline { flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+
+body .tz .ride-grid.ride-grid .ride-option > .inline { margin-block: 0; row-gap: 0; }
+body .tz .ride-grid.ride-grid .ride-option > details { margin-block: 0; padding-block: 0; border: 0; }
+body .tz .ride-grid.ride-grid .ride-option > .inline label { margin: 0; }
+
+@media (max-width: 680px) {
+  .tz .workspace-results .stack > .box:has(.ride-grid) { padding: 0; border: 0; background: none; box-shadow: none; }
+  .tz .workspace-results .columns > :last-child:not(:first-child) { padding: 14px 16px; }
+  .tz .ride-grid { gap: 10px; }
+  body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .offer .ride-info { padding: 10px 10px 4px; gap: 3px; }
+  body .tz .ride-grid .ride-info b { font-size: 15px; }
+  body .tz .ride-grid .ride-info small { font-size: 12px; line-height: 1.35; }
+  body .tz .ride-grid .chips { gap: 4px; }
+  body .tz .ride-grid .chips i { font-size: 11px; padding: 3px 7px; }
+  body .tz .ride-grid .chips i:nth-child(n + 4) { display: none; }
+  body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .offer .ride-price { grid-template-columns: minmax(0, 1fr); padding: 4px 10px 8px; }
+  body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .ride-price strong { font-size: 18px; }
+  body .tz .ride-grid.ride-grid.ride-grid.ride-grid.ride-grid .ride-price .ride-cta { grid-area: 3 / 1; width: 100%; margin-top: 8px; }
+  body .tz .ride-grid.ride-grid .ride-option > :not(.offer) { margin-inline: 10px; font-size: 12px; }
+}

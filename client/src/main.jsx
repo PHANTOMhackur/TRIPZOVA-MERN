@@ -7,6 +7,7 @@ import App from './App.jsx';
 import '@fontsource-variable/inter';
 import './styles/tripzova-global.css';
 import './styles/experience.css';
+import './styles/controls.css';
 import './motion.js';
 import { AuthProvider } from './context/AuthContext.jsx';
 
