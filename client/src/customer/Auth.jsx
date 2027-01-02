@@ -4,37 +4,15 @@ import {useAuth} from '../context/AuthContext'
 import {roleHome} from '../utils/auth'
 import {Alert,Button,Field,PasswordField,Logo,Loader,useTask,useRead} from './ui'
 import {submit} from './api'
+import {otp,otpReady,otpToken,OtpCheck} from './otp'
 const titles={login:'Welcome back',register:'Create account','google-account-type':'Choose account type','forgot-password':'Recover account','reset-password':'Set new password'}
-const widgetId=import.meta.env.VITE_MSG91_WIDGET_ID,tokenAuth=import.meta.env.VITE_MSG91_TOKEN_AUTH
 const googleNotices={cancelled:'Google sign-in was cancelled. Nothing was changed.',failed:'Google sign-in could not be completed. Please try again.',existing:'This email already has a TRIPZOVA account. Sign in with your email and password.'}
 const GoogleMark=()=><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-8-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
-let sdk
-export const otpReady=Boolean(widgetId&&tokenAuth)
-export async function otp(method,value){
-  if(!widgetId||!tokenAuth)throw Error('otp')
-  sdk??=new Promise((resolve,reject)=>{
-    const script=document.createElement('script')
-    script.src='https://verify.msg91.com/otp-provider.js'
-    script.onload=()=>{try{window.initSendOTP({widgetId,tokenAuth,identifier:'',exposeMethods:true,captchaRenderId:'msg91-captcha',success:()=>{},failure:()=>{}});resolve()}catch{reject(Error('otp'))}}
-    script.onerror=()=>{sdk=null;reject(Error('otp'))}
-    document.head.append(script)
-  })
-  await sdk
-  return new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(Error('otp')),30000)
-    window[method](value,d=>{clearTimeout(timeout);resolve(d)},()=>{clearTimeout(timeout);reject(Error('otp'))})
-  })
-}
-export function otpToken(data){
-  const token=[data,data?.data,data?.result].flatMap(o=>[o?.accessToken,o?.access_token,o?.token,o?.jwt,o?.message]).find(s=>typeof s==='string'&&s.length>20)
-  if(!token)throw Error('otp')
-  return token
-}
 export default function Auth({mode}){
   const {user,accept,checkingSession}=useAuth(),nav=useNavigate(),[params]=useSearchParams(),task=useTask()
   const caps=useRead('/capabilities')
   const login=mode==='login',google=mode==='google-account-type',signup=google||mode==='register',reset=mode==='reset-password',forgot=mode==='forgot-password'
-  const [phoneMode,switchMode]=useState(signup),[sent,setSent]=useState(false),[notice,notify]=useState(login&&googleNotices[params.get('google')]||''),[partner,setPartner]=useState(params.get('role')==='partner')
+  const [phoneMode,switchMode]=useState(signup),[sent,setSent]=useState(false),[round,again]=useState(0),[notice,notify]=useState(login&&googleNotices[params.get('google')]||''),[partner,setPartner]=useState(params.get('role')==='partner')
   // Customers sign up free: Google has checked their email, or we send a code to it.
   const free=signup&&!partner&&(google||Boolean(caps.data?.emailCodes)),sms=phoneMode&&!free
   const dest=params.get('redirect')
@@ -73,9 +51,9 @@ export default function Auth({mode}){
     {reset&&<Field title="Reset code from email" name="token" autoComplete="one-time-code"/>}
     {(mode==='register'||forgot||login&&!phoneMode)&&<Field title="Email" name="email" type="email" autoComplete="email" readOnly={signup&&sent}/>}
     {(mode==='register'||reset||login&&!phoneMode)&&<PasswordField key={mode} minLength={login?1:8} autoComplete={login?'current-password':'new-password'}/>}
-    {phoneMode&&<><Field title="Mobile number" name="phone" readOnly={sent&&!free} type="tel" autoComplete="tel" inputMode="tel" pattern="([+]?91)?[6-9][0-9]{9}" placeholder="10-digit mobile number"/><div id="msg91-captcha"/>
+    {phoneMode&&<><Field title="Mobile number" name="phone" readOnly={sent&&!free} type="tel" autoComplete="tel" inputMode="tel" pattern="([+]?91)?[6-9][0-9]{9}" placeholder="10-digit mobile number"/>{sms&&<OtpCheck key={round} hidden={sent}/>}
       {sent&&<><Field title="Verification code" name="code" autoComplete="one-time-code" inputMode="numeric"/><button type="button" onClick={e=>{const email=e.currentTarget.form.elements.email?.value;task.run(async()=>{if(free)notify((await submit('/auth/email-code',{email})).message);else{await otp('retryOtp',11);notify('A new code has been requested.')}})}}>Resend code</button>
-      <button type="button" className="text" onClick={()=>{setSent(false);notify('')}}>Change details</button></>}
+      <button type="button" className="text" onClick={()=>{setSent(false);notify('');again(round+1)}}>Change details</button></>}
       {sms&&!otpReady&&<Alert>Mobile verification is not configured on this site.</Alert>}</>}
     {notice&&<p role="status" aria-live="polite">{notice}</p>}<Alert>{task.error}</Alert>
     <Button type="submit" disabled={task.busy||sms&&!otpReady}>{google&&free?'Create account':phoneMode?sent?'Verify and continue':'Send code':login?'Sign in →':forgot?'Send reset code':'Save password'}</Button>

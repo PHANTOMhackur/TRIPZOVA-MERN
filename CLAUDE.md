@@ -22,6 +22,7 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - Customers may sign up free by email code or Google; the unverified number lives in `contactPhone`, never `phone`. Partners and drivers need a verified mobile.
 - Booking email/SMS/phone alerts: `server/services/messages.js` and `server/v2/push.js` (alerts carry no content), queued by the outbox worker as `Delivery` rows; sent only when live and allowed. Keep the PIN out, and SMS variables to 30 plain characters. Owner setup: `docs/GO_LIVE_SERVICES.md`.
 - Partner documents: `server/services/documents.js` (Amazon S3 + GuardDuty; no clean verdict means nothing is stored). Car photos: `server/services/vehiclePhotos.js` (Cloudinary, staff approve). Pictures are always re-encoded by `services/images.js`. All off until the owner sets the keys and allow switches.
+- SMS codes: `client/src/customer/otp.jsx`. MSG91 needs its hCaptcha box loaded and ticked first, so keep `hcaptcha.com` in the CSP (both vercel files and `index.html`). Its tracker `pass.hostnsoft.com` stays blocked on purpose.
 - Single admin: `TRIPZOVA_SINGLE_ADMIN=yes` lets one admin approve their own price rules and launch invites (owner choice, 2027-01-02). Commission agreements still need a second reviewer. While uploads are off, papers are checked in person: admin Approvals, "Check original papers". Partners bring old-site cars over from Fleet.
 - Never commit `.env`. Never point local tools at production MongoDB; the one exception is the read-only `server/scripts/backup-database.js`, run by the owner.
 

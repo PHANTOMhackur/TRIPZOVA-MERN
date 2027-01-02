@@ -3,7 +3,7 @@ import {useState} from 'react'
 
 import {Alert,Card,Modal,useTask,useRead} from './customer/ui'
 import {submit,sendFile,label,get,when,patch} from './customer/api'
-import {otp,otpReady,otpToken} from './customer/Auth'
+import {otp,otpReady,otpToken,OtpCheck} from './customer/otp'
 import {useAuth} from './context/AuthContext'
 
 export function Security(){
@@ -124,9 +124,9 @@ function ContactChange(){
 // Free sign-ups start with an unverified number. Verifying it unlocks mobile
 // sign-in, booking SMS and becoming a driver.
 function VerifyPhone(){
- const {user,refreshAuth}=useAuth(),task=useTask(),[sent,set]=useState('')
+ const {user,refreshAuth}=useAuth(),task=useTask(),[sent,set]=useState(''),[open,show]=useState(false)
  if(user.phoneVerified!==false||!otpReady)return null
- return <details><summary>Verify your mobile number</summary><form onSubmit={e=>{
+ return <details onToggle={e=>show(e.currentTarget.open)}><summary>Verify your mobile number</summary><form onSubmit={e=>{
    e.preventDefault()
    const f=Object.fromEntries(new FormData(e.currentTarget)),phone='91'+f.phone.replace(/^\+?91(?=\d{10}$)/,'')
    task.run(async()=>{
@@ -135,7 +135,7 @@ function VerifyPhone(){
      await refreshAuth()
    })
  }}>
- <label>Mobile number<input required name="phone" type="tel" readOnly={Boolean(sent)} defaultValue={user.contactPhone} pattern="([+]?91)?[6-9][0-9]{9}"/></label><div id="msg91-captcha"/>
+ <label>Mobile number<input required name="phone" type="tel" readOnly={Boolean(sent)} defaultValue={user.contactPhone} pattern="([+]?91)?[6-9][0-9]{9}"/></label>{open&&<OtpCheck hidden={Boolean(sent)}/>}
  {sent&&<label>Verification code<input required name="code" autoComplete="one-time-code" inputMode="numeric"/></label>}
  <button type="submit" disabled={task.busy}>{sent?'Verify number':'Send code'}</button><Alert>{task.error}</Alert></form></details>
 }
