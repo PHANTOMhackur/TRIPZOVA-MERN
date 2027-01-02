@@ -11,6 +11,18 @@ import './styles/controls.css';
 import './motion.js';
 import { AuthProvider } from './context/AuthContext.jsx';
 
+// After an update the old page files are gone. Load the new version once,
+// instead of leaving the visitor on a page that cannot open.
+window.addEventListener('vite:preloadError', event => {
+  try {
+    const last = Number(sessionStorage.getItem('tz.reloaded')) || 0;
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem('tz.reloaded', String(Date.now()));
+  } catch { return; }
+  event.preventDefault();
+  location.reload();
+});
+
 // Rotate the HttpOnly session while a signed-in legacy page remains open.
 setInterval(() => {
   if (localStorage.getItem('tripzovaToken') === 'cookie' && !document.hidden) {

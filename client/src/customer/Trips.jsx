@@ -3,7 +3,7 @@ import {Link,Navigate,useLocation,useParams} from 'react-router-dom'
 import {CalendarDays,Bell} from 'lucide-react'
 import {useAuth} from '../context/AuthContext'
 import {Alert,Button,Card,Fare,Field,Loader,Modal,PaymentStatus,Summary,Workspace,useRead,useTask} from './ui'
-import {command,money,when,label,submit} from './api'
+import {command,money,when,label,shortRef,submit} from './api'
 import DateTimePicker from './DateTimePicker'
 const groups={'Upcoming':['requested','confirmed','assigned'],'Active':['arrived','in_progress','dropped'],'Completed':['completed'],'Cancelled & rejected':['cancelled','rejected','expired']}
 import {AccountLinks,NoticePrefs,Records} from './Records'
@@ -27,7 +27,7 @@ function List({notifications}){
     {error?<Card><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Card>:!rows?<Loader label={notifications?'Loading notifications':'Loading your trips'}/>:<Card>
     {!notifications&&<div className="tabs" role="group" aria-label="Filter trips by status">{['All',...Object.keys(groups)].map(k=><button type="button" aria-pressed={filter===k} className={filter===k?'selected':''} key={k} onClick={()=>{select(k);page('')}}>{k}</button>)}</div>}
     {!rows.length&&<p role="status" className="empty-state">No matching {notifications?'notifications':'trips'} on this page.</p>}
-    {rows.map(t=>notifications?<div className="row" key={t._id}><Bell size={17} aria-hidden="true"/> {t.message||label((t.type||'notice').split('/').at(-1))} {!t.readAt&&<strong>Unread</strong>}<small>{when(t.createdAt)}</small>{/^[a-f0-9]{24}$/.test(t.target||'')&&<Link to={'/trips/'+t.target}>Open trip</Link>}{!t.readAt&&<button type="button" disabled={task.busy} aria-label={'Mark notification as read: '+(t.message||label((t.type||'notice').split('/').at(-1)))} onClick={()=>mark('/notifications/'+t._id+'/read')}>Mark read</button>}</div>:<Link className="offer line" to={'/trips/'+t._id} key={t._id}><CalendarDays aria-hidden="true"/><span>{t.bookingNumber}<small>{when(t.pickupAt)} · {label(t.state)}</small></span><b>{money(t.duePaise)}</b></Link>)}
+    {rows.map(t=>notifications?<div className="row" key={t._id}><Bell size={17} aria-hidden="true"/> {t.message||label((t.type||'notice').split('/').at(-1))} {!t.readAt&&<strong>Unread</strong>}<small>{when(t.createdAt)}</small>{/^[a-f0-9]{24}$/.test(t.target||'')&&<Link to={'/trips/'+t.target}>Open trip</Link>}{!t.readAt&&<button type="button" disabled={task.busy} aria-label={'Mark notification as read: '+(t.message||label((t.type||'notice').split('/').at(-1)))} onClick={()=>mark('/notifications/'+t._id+'/read')}>Mark read</button>}</div>:<Link className="offer line" to={'/trips/'+t._id} key={t._id}><CalendarDays aria-hidden="true"/><span title={t.bookingNumber}>{shortRef(t.bookingNumber)}<small>{when(t.pickupAt)} · {label(t.state)}</small></span><b>{money(t.duePaise)}</b></Link>)}
     {after&&<button type="button" onClick={()=>page('')}>First page</button>}{data.nextCursor&&<button type="button" onClick={()=>page(data.nextCursor)}>Next page</button>}</Card>}
   </Workspace>
 }
@@ -89,7 +89,9 @@ function Detail({id,statusOnly=false}){
 }
 export default function Trips(){
   const {pathname,search}=useLocation(),{id}=useParams(),{user,logout}=useAuth(),task=useTask()
-  if(pathname==='/profile')return <Workspace title="Your profile"><AccountLinks/><Card><h2>{user.firstName} {user.lastName}</h2><p>{user.email}</p><p>{user.phone}</p><p>Account ID: {user.id}</p><Link to="/driver/">Driver invitations</Link><Profile/><div className="inline"><Link to="/forgot-password">Reset password</Link><Link to="/contact">Request account help</Link><button type="button" disabled={task.busy} onClick={()=>task.run(logout)}>Sign out</button></div><Alert>{task.error}</Alert></Card></Workspace>
+  if(pathname==='/profile')return <Workspace title="Your profile"><section className="box account-head"><span className="account-initial" aria-hidden="true">{(user.firstName||'?')[0]}</span><div><h2>{user.firstName} {user.lastName}</h2><p>{[user.email,user.phone&&'+'+user.phone].filter(Boolean).join(' · ')}</p></div><button type="button" disabled={task.busy} onClick={()=>task.run(logout)}>Sign out</button><Alert>{task.error}</Alert></section>
+    <AccountLinks/><Card><h2>Your details</h2><Profile/></Card>
+    <Card><h2>Help with your account</h2><div className="inline"><Link to="/forgot-password">Reset password</Link><Link to="/contact">Ask for help</Link><Link to="/driver/">Driver invitations</Link></div><details><summary>Account ID for support</summary><code>{user.id}</code></details></Card></Workspace>
   const query=new URLSearchParams(search),target=query.get('id')||query.get('bookingId')
   if(pathname==='/records')return <Workspace title="Booking records"><History/></Workspace>
   if(pathname==='/booking-status')return /^[a-f0-9]{24}$/i.test(target)?<Detail key={target} id={target} statusOnly/>:<Navigate replace to="/dashboard"/>

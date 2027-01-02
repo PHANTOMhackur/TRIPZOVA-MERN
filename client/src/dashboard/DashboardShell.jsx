@@ -6,7 +6,7 @@
 // hamburger) and a mobile bottom nav.
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
-import {LogOut,Menu,Search,X} from 'lucide-react'
+import {ChevronDown,LogOut,Menu,Search,X} from 'lucide-react'
 import {Logo} from '../customer/ui'
 import ErrorBoundary from '../components/ErrorBoundary.jsx'
 import './dashboard.css'
@@ -35,7 +35,7 @@ export default function DashboardShell({
 }){
   const [compact,collapse]=useState(false)
   const [open,setOpen]=useState(false)
-  const [query,setQuery]=useState('')
+  const [query,setQuery]=useState(''),[unfold,setUnfold]=useState(false)
   const [mobile,setMobile]=useState(()=>typeof window!=='undefined'&&window.matchMedia(MOBILE).matches)
   const navigate=useNavigate()
   const burgerRef=useRef(null),sideRef=useRef(null),closeRef=useRef(null)
@@ -118,9 +118,9 @@ export default function DashboardShell({
       </div>
       {searchField('dash-search-side','dash-search dash-search-side')}
       <nav className="dash-nav" aria-label={roleLabel}>
-        {visibleGroups.map(g=><div className="dash-group" key={g.title}>
-          <p className="dash-group-title" aria-hidden="true">{g.title}</p>
-          <ul className="dash-list">
+        {visibleGroups.map(g=>{const shown=!g.folded||q||unfold||g.items.some(i=>i.key===activeKey);return <div className="dash-group" key={g.title}>
+          {g.folded?<button type="button" className="dash-group-title dash-fold" aria-expanded={Boolean(shown)} onClick={()=>setUnfold(!shown)}>{g.title}<ChevronDown size={15} aria-hidden="true"/></button>:<p className="dash-group-title" aria-hidden="true">{g.title}</p>}
+          {shown&&<ul className="dash-list">
             {g.items.map(item=>{
               const Icon=item.icon
               const active=item.key===activeKey
@@ -132,8 +132,8 @@ export default function DashboardShell({
                 </Link>
               </li>
             })}
-          </ul>
-        </div>)}
+          </ul>}
+        </div>})}
         {q&&<p role="status" className="dash-search-status">
           {matchCount?matchCount+' section'+(matchCount===1?'':'s')+' match. Press Enter to open the first.':'No sections match “'+query.trim()+'”.'}
         </p>}

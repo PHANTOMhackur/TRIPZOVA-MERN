@@ -1,5 +1,5 @@
 import DateTimePicker from './customer/DateTimePicker'
-import {useState} from 'react'
+import {createContext,useContext,useState} from 'react'
 import {Alert,Card,Loader,useRead,useTask} from './customer/ui'
 import {get,submit,label,money,when} from './customer/api'
 import './owner-ops.css'
@@ -32,13 +32,20 @@ export function rupeesToPaise(value){
 }
 const dateOrDash=value=>value?when(value):'—'
 const yesNo=value=>value?'Yes':'No'
-const idText=value=>value?String(value):'—'
+// Names come beside the records from the server; the ID stays as a fallback.
+const Names=createContext({})
+function Who({value}){const names=useContext(Names);return value?<span title={String(value)}>{names[value]||'…'+String(value).slice(-6)}</span>:'—'}
+const idText=value=><Who value={value}/>
+function PartnerChoice({optional}){
+  const {data,error}=useRead('/control/partners')
+  if(error)return <label>Partner ID{optional?' (optional)':''}<input required={!optional} name="partner" autoComplete="off"/></label>
+  return <label>Partner<select name="partner" required={!optional} defaultValue=""><option value="">{optional?'All partners':data?'Choose a partner':'Loading…'}</option>
+    {data?.partners?.map(p=><option key={p.id} value={p.id}>{p.name}{p.business&&p.business!==p.name?' · '+p.business:''}{p.status==='approved'?'':' (not approved)'}</option>)}</select></label>
+}
 
-function Shell({title,scope,children,notice}){
+function Shell({title,children,notice}){
   return <section className="owner-ops" aria-labelledby="owner-ops-title">
     <h1 id="owner-ops-title">{title}</h1>
-    <p className="oo-note">This area needs the {scope} staff permission. If a staff code box is shown above, verify
-      first. The server enforces the permission and any refusal (for example 403) is shown below exactly as returned. Every change is audit-logged.</p>
     <p role="status" aria-live="polite" className="oo-notice">{notice}</p>
     {children}
   </section>
@@ -55,9 +62,9 @@ function ListState({data,error,retry,empty,children}){
   if(error)return <Card><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Card>
   if(!data)return <Loader label="Loading records"/>
   if(!data.rows?.length)return <p role="status" className="empty-state">{empty}</p>
-  return children(data.rows)
+  return <Names.Provider value={data.names||{}}>{children(data.rows)}</Names.Provider>
 }
-function PartnerFilter({id,onApply}){
+function PartnerFilter({onApply}){
   const [error,setError]=useState('')
   return <form className="tools oo-filter" onSubmit={e=>{
     e.preventDefault()
@@ -67,8 +74,8 @@ function PartnerFilter({id,onApply}){
     if(partner&&!/^[a-f0-9]{24}$/i.test(partner)){setError('Partner ID must be the 24-character record ID, or blank for all partners.');return}
     setError('');onApply(partner)
   }}>
-    <label htmlFor={id}>Partner ID (optional filter)<input id={id} name="partner" autoComplete="off"/></label>
-    <button type="submit">Apply filter</button>
+    <PartnerChoice optional/>
+    <button type="submit">Show</button>
     <Alert>{error}</Alert>
   </form>
 }
@@ -121,7 +128,7 @@ function CommissionAgreements(){
   const query='/control/commission-agreements?page='+page+(partner?'&partner='+encodeURIComponent(partner):'')
   const {data,error,retry}=useRead(query)
   const bpsNumber=Number(bps),bpsValid=/^\d+$/.test(bps)&&bpsNumber>0&&bpsNumber<=750
-  return <Shell title="Commission agreements" scope="finance" notice={notice}>
+  return <Shell title="Commission agreements" notice={notice}>
     <p>Standard commission is 5% (500 bps). A higher rate, up to the 7.5% cap (750 bps), applies only
       under an approved agreement and is snapshotted into quotes at quote time. The author of a draft
       cannot approve it — a different finance staffer must decide.</p>
@@ -143,7 +150,7 @@ function CommissionAgreements(){
           retry()
         })
       }}>
-        <label>Partner ID<input required name="partner" autoComplete="off"/></label>
+        <PartnerChoice/>
         <label>Commission (basis points, max 750)
           <input required name="bps" type="number" min="1" max="750" step="1" inputMode="numeric"
             value={bps} onChange={e=>setBps(e.target.value)} aria-describedby="oo-bps-hint"/></label>
@@ -158,7 +165,7 @@ function CommissionAgreements(){
         <Alert>{task.error}</Alert>
       </form></Card>
     <h2>Agreements</h2>
-    <PartnerFilter id="oo-agreement-partner" onApply={value=>{setPartner(value);setPage(1)}}/>
+    <PartnerFilter onApply={value=>{setPartner(value);setPage(1)}}/>
     <ListState data={data} error={error} retry={retry} empty="No commission agreements match. Draft one above or clear the partner filter.">
       {rows=><ul className="oo-rows">{rows.map(row=><li key={row._id}><Card>
         <div className="line"><strong>{row.agreementRef}</strong><Status value={row.status}/></div>
@@ -247,7 +254,7 @@ function Settlements(){
   const query='/control/settlements?page='+page+(partner?'&partner='+encodeURIComponent(partner):'')
   const {data,error,retry}=useRead(query)
   const done=message=>{say(message);retry()}
-  return <Shell title="Settlement statements" scope="finance" notice={notice}>
+  return <Shell title="Settlement statements" notice={notice}>
     <p>Weekly (IST) statements derived from immutable ledger postings: commission net of reversals plus
       adjustments is what the partner owes TRIPZOVA. Statement Monday, due Wednesday, then 48 hours of
       grace. Past grace with an outstanding balance and no approved dispute, the partner is restricted
@@ -267,14 +274,14 @@ function Settlements(){
           retry()
         })
       }}>
-        <label>Partner ID<input required name="partner" autoComplete="off"/></label>
+        <PartnerChoice/>
         <DateTimePicker title="Week containing (optional; defaults to the current IST week)" name="at" past required={false}/>
         <label>Reason<input required name="reason" maxLength={180}/></label>
         <button type="submit" className="primary" disabled={task.busy}>{task.busy?'Generating…':'Generate statement'}</button>
         <Alert>{task.error}</Alert>
       </form></Card>
     <h2>Statements</h2>
-    <PartnerFilter id="oo-settlement-partner" onApply={value=>{setPartner(value);setPage(1)}}/>
+    <PartnerFilter onApply={value=>{setPartner(value);setPage(1)}}/>
     <ListState data={data} error={error} retry={retry} empty="No settlement statements match. Generate one above or clear the partner filter.">
       {rows=><ul className="oo-rows">{rows.map(row=>{
         // Status, outstanding, restriction and dispute state are derived
@@ -328,7 +335,7 @@ function RefundReversal(){
     const row=await get('/control/refund-reversals/'+encodeURIComponent(id))
     setDetail(row?.reversal||row)
   })
-  return <Shell title="Refund commission reversal" scope="finance"
+  return <Shell title="Refund commission reversal"
     notice={result?'Reversal recorded.':''}>
     <p>Reverses commission proportionally when part of a completed booking’s eligible fare is refunded,
       capped at the commission actually taken (net of earlier reversals). This is a ledger/audit entry
@@ -427,7 +434,7 @@ function CancellationReviews(){
   const [page,setPage]=useState(1),[status,setStatus]=useState('pending'),[notice,say]=useState('')
   const query='/control/cancellation-reviews?page='+page+(status?'&status='+status:'')
   const {data,error,retry}=useRead(query)
-  return <Shell title="Cancellation reviews" scope="operations" notice={notice}>
+  return <Shell title="Cancellation reviews" notice={notice}>
     <p>No-show and cancellation-exemption reviews. An approved no-show charges the capped fee —
       10% of the fare, at most ₹100 — as a ledger entry only; there is no automatic debit, and any
       collected excess becomes refund-due. An approved exemption makes the cancellation fee ₹0.
@@ -486,10 +493,8 @@ function LaunchInvites(){
   const task=useTask()
   const query='/control/launch-invites?page='+page+(partner?'&partner='+encodeURIComponent(partner):'')
   const {data,error,retry}=useRead(query)
-  return <Shell title="Launch invites" scope="operations" notice={notice}>
-    <p>Surat invite-only pilot. Owner-policy quotes need an approved invite covering an approved service
-      area, an approved and active partner, and no active launch freeze. The staffer who invites a
-      partner cannot approve that invite — a different operations staffer must decide.</p>
+  return <Shell title="Partner invites" notice={notice}>
+    <p>Customers can only book partners who are invited here. Make the invite, then approve it below. {data?.soleAdmin?'You can approve your own invite.':'Someone else on staff must approve your invite.'}</p>
     <Card><h2>Invite a partner</h2>
       <form className="oo-form" onSubmit={e=>{
         e.preventDefault()
@@ -499,16 +504,15 @@ function LaunchInvites(){
         task.run(async()=>{
           const row=await submitOps('/control/launch-invites',{
             partner:values.partner.trim(),
-            ...(values.branch.trim()?{branch:values.branch.trim()}:{}),
             city:values.city.trim(),
             ...(serviceAreas.length?{serviceAreas}:{}),
             reason:values.reason.trim()})
-          form.reset();say('Invite '+row.id+' created for '+row.city+'. Another operations staffer must approve it.')
+          form.reset();say('Invite created for '+row.city+'. Now approve it in the list below.')
           retry()
         })
       }}>
-        <label>Partner ID<input required name="partner" autoComplete="off"/></label>
-        <label>Branch ID (optional; leave blank for all branches)<input name="branch" autoComplete="off"/></label>
+        <PartnerChoice/>
+        
         <label>City<input required name="city" defaultValue="Surat" maxLength={300}/></label>
         <label>Service areas (comma-separated; blank uses the city)
           <input name="serviceAreas" placeholder="Surat"/></label>
@@ -517,10 +521,10 @@ function LaunchInvites(){
         <Alert>{task.error}</Alert>
       </form></Card>
     <h2>Invites</h2>
-    <PartnerFilter id="oo-invite-partner" onApply={value=>{setPartner(value);setPage(1)}}/>
+    <PartnerFilter onApply={value=>{setPartner(value);setPage(1)}}/>
     <ListState data={data} error={error} retry={retry} empty="No launch invites match. Invite a partner above or clear the partner filter.">
       {rows=><ul className="oo-rows">{rows.map(row=><li key={row._id}><Card>
-        <div className="line"><strong>{row.city}</strong><Status value={row.status}/></div>
+        <div className="line"><strong><Who value={row.partner}/> · {row.city}</strong><Status value={row.status}/></div>
         <Facts items={[
           ['Partner',idText(row.partner)],
           ['Branch',row.branch?idText(row.branch):'All branches'],
@@ -532,13 +536,13 @@ function LaunchInvites(){
           ['Updated',dateOrDash(row.updatedAt)],
           ['Invite ID',row._id]]}/>
         <History history={row.history}/>
-        {row.status==='invited'&&<p className="oo-hint">The inviter cannot approve this invite; a different operations staffer must approve it before the partner can receive owner-policy quotes.</p>}
-        <DecisionForm legend={'Decide invite for partner '+idText(row.partner)}
+        {row.status==='invited'&&<p className="oo-hint">Customers cannot book this partner until the invite is approved.</p>}
+        <DecisionForm legend={'Approve or stop this invite'}
           actions={row.status==='invited'?['approved','revoked']:row.status==='approved'?['revoked']:[]}
           confirmFor={['revoked']}
           onDone={async(action,reason)=>{
             const result=await submitOps('/control/launch-invites/'+row._id+'/decision',{action,reason})
-            say('Invite '+result.id+' is now '+label(result.status)+'.');retry()
+            say('The invite is now '+label(result.status)+'.');retry()
           }}/>
       </Card></li>)}</ul>}
     </ListState>
@@ -557,7 +561,7 @@ function LaunchMetrics(){
   const [notice,say]=useState(''),severeTask=useTask(),releaseTask=useTask(),assessTask=useTask()
   const [key,setKey]=useState(()=>crypto.randomUUID()),[confirmed,setConfirmed]=useState(false)
   const refreshAll=()=>{retry();freezes.retry()}
-  return <Shell title="Launch metrics" scope="operations" notice={notice}>
+  return <Shell title="Launch metrics" notice={notice}>
     <p>Rolling-window assessment of quote attempts. Rollback review is flagged when unexpected failures
       exceed 2% over 30 minutes with at least 50 attempts. A severe event freezes new owner-policy quotes
       immediately. Nothing rolls back destructively or automatically — committed trips and the ledger are preserved.</p>
@@ -684,7 +688,7 @@ export const OWNER_OPS_AREAS={
   'settlements':{scope:'finance',title:'Settlements',View:Settlements},
   'refund-reversal':{scope:'finance',title:'Refund reversal',View:RefundReversal},
   'cancellation-reviews':{scope:'operations',title:'Cancellation reviews',View:CancellationReviews},
-  'launch-invites':{scope:'operations',title:'Launch invites',View:LaunchInvites},
+  'launch-invites':{scope:'operations',title:'Partner invites',View:LaunchInvites},
   'launch-metrics':{scope:'operations',title:'Launch metrics',View:LaunchMetrics},
 }
 export default function OwnerOpsAdmin({name}){

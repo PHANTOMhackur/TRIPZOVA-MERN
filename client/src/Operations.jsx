@@ -7,7 +7,7 @@ import {useState,useEffect,useId,useRef} from 'react'
 import {Link,Navigate,useLocation} from 'react-router-dom'
 import {useAuth} from './context/AuthContext'
 import {Button,Card,Field,Loader,Alert,Modal,Fare,useRead,useTask} from './customer/ui'
-import {command,count as plural,label,money,place,when,submit,sendFile} from './customer/api'
+import {command,count as plural,duration,label,money,place,shortRef,when,submit,sendFile} from './customer/api'
 import {ArrowUpRight,Activity,BarChart3,Bell,BookOpen,CalendarDays,CarFront,CircleUser,Clock,FileText,HandCoins,History as HistoryIcon,LayoutGrid,LifeBuoy,PenLine,RefreshCw,Route,Users,Wallet} from 'lucide-react'
 import RouteMap from './customer/RouteMap'
 import PushAlerts from './customer/PushAlerts'
@@ -18,10 +18,7 @@ import './ops.css'
 function Photo({v,refresh,enabled}){
  const {user}=useAuth(),task=useTask(),hint=useId(),path='/partner/fleet/'+v._id+'/photos'
  const {data,error,retry}=useRead(enabled?path:null),key=useRef()
- if(!enabled)return <fieldset disabled aria-describedby={hint} className="photo-panel"><legend>Vehicle photos</legend>
- <p id={hint}>Photo upload is not available yet, so nothing you select would be sent. Photos already approved stay as they are.</p>
- <label>Vehicle image<input type="file" accept="image/jpeg,image/png,image/webp" name="file"/></label>
- <Button disabled>Upload for review (unavailable)</Button></fieldset>
+ if(!enabled)return <p><small>Photo upload is not available yet.</small></p>
  const waiting=data?.rows.filter(r=>['pending','approved','rejected'].includes(r.status)&&!r.expired)||[]
  return <div className="photo-panel"><form aria-describedby={hint} onSubmit={e=>{
    e.preventDefault()
@@ -42,13 +39,17 @@ function Photo({v,refresh,enabled}){
 function Deadline({at}){
  const [now,set]=useState(Date.now)
  useEffect(()=>{const t=setInterval(()=>set(Date.now()),1000);return()=>clearInterval(t)},[])
- return at?<strong role="timer">{Math.max(0,Math.ceil((Date.parse(at)-now)/1000))} seconds remaining</strong>:null
+ const left=at?Math.max(0,Math.ceil((Date.parse(at)-now)/1000)):0
+ return at?<strong role="timer" className="deadline">{!left?'Time is up':left<60?plural(left,'second')+' left':duration(Math.ceil(left/60))+' left to answer'}</strong>:null
 }
+const Chip=({s,text})=>s?<span className="state-chip" data-s={s}>{text||label(s)}</span>:null
+// One list row: what it is, its state, then what can be done.
+const Entry=({title,sub,chips,children})=><div className="entry"><div className="entry-head"><div><b>{title}</b>{sub&&<p>{sub}</p>}</div><div className="item-chip">{chips}</div></div>{children}</div>
 function Rows({items,render,empty='No records yet.'}){
  const [q,set]=useState(''),[n,page]=useState(0),id=useId()
  const rows=items.filter(i=>JSON.stringify(i).toLowerCase().includes(q.toLowerCase()))
  const start=Math.min(n,Math.max(0,Math.ceil(rows.length/10)*10-10))
- return <Card><label htmlFor={id}>Filter records</label><input id={id} type="search" placeholder="Filter records" value={q} onChange={e=>{set(e.target.value);page(0)}}/>
+ return <Card>{items.length>5&&<><label className="sr-only" htmlFor={id}>Search this list</label><input id={id} type="search" placeholder="Search this list" value={q} onChange={e=>{set(e.target.value);page(0)}}/></>}
  <p role="status" aria-live="polite" className={rows.length?undefined:'empty-state'}>{rows.length?`Showing ${start+1}–${Math.min(start+10,rows.length)} of ${rows.length}`:items.length?'No matching records.':empty}</p>
  {rows.slice(start,start+10).map((i,k)=><div className="row" key={i._id||start+k}>{render(i)}</div>)}
  <div className="inline">{start>0&&<button type="button" onClick={()=>page(start-10)}>Previous</button>}{start+10<rows.length&&<button type="button" onClick={()=>page(start+10)}>Next</button>}</div></Card>
@@ -82,7 +83,7 @@ function Detail({id,d,partner,refresh}){
  if(!partner&&b.state==='completed')return <Card><h2>Completed assignment</h2>{b.bookingNumber} / {when(b.completedAt)}</Card>
  const j=b.quote.journey,s=b.state
  const act=(name,key,fields)=><Action name={name} path={'/bookings/'+id+'/'+key} fields={fields} body={{expectedVersion:b.version}} onResult={r=>{if(r?.returnConflict)setConflict(r)}} refresh={()=>{retry();refresh()}}/>
- return <><Card dark><small>{b.bookingNumber} / {label(s)}</small><h2>{j.fromLabel||place(j.from)} to {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} / {b.bookedVehicle?.vehicleName}</p><p>{plural(j.riders,'passenger')}, {plural(j.bags,'bag')}</p>
+ return <><Card dark><small>{b.bookingNumber} · {label(s)}</small><h2>{j.fromLabel||place(j.from)} to {j.toLabel||place(j.to)}</h2><p>{when(j.pickupAt)} · {b.bookedVehicle?.vehicleName}</p><p>{plural(j.riders,'passenger')}, {plural(j.bags,'bag')}</p>
  <Deadline at={s==='requested'?b.dispatchDue:b.assignmentState==='offered'?b.deadline:null}/></Card>
  <RouteMap journey={j}/>
  {(conflict||b.returnConflict)&&<Card><Alert>Return conflict: the vehicle/driver ready time overlaps the next commitment. An operations exception case{(conflict?.exceptionCase||b.exceptionCase)?' ('+(conflict?.exceptionCase||b.exceptionCase)+')':''} was raised for manual dispatch review. The next trip has not been auto-released or reassigned; check Help/support cases and do not promise the next pickup time until dispatch confirms.</Alert></Card>}
@@ -101,7 +102,7 @@ function Detail({id,d,partner,refresh}){
  {s==='in_progress'&&act('Reached destination','drop',{evidence:'text'})}
  {s==='dropped'&&!b.reportedCash&&act('Report cash','cash',{amountPaise:'money'})}</>}
  {!b.delegated&&s==='dropped'&&(!b.reportedCash||b.collectedPaise===b.reportedCash)&&act('Complete trip','complete')}</div>
- <p>Due {money(b.duePaise)} / reported {money(b.reportedCash||0)} / acknowledged {money(b.collectedPaise||0)}{b.onlinePaidPaise>0&&<> / paid online {money(b.onlinePaidPaise)}, collect at most {money(Math.max(0,b.duePaise-b.onlinePaidPaise))} in cash</>}</p>
+ <p>Due {money(b.duePaise)} · reported {money(b.reportedCash||0)} · acknowledged {money(b.collectedPaise||0)}{b.onlinePaidPaise>0&&<> / paid online {money(b.onlinePaidPaise)}, collect at most {money(Math.max(0,b.duePaise-b.onlinePaidPaise))} in cash</>}</p>
  {b.pickupDetails&&<p>Pickup: {b.pickupDetails.instructions} · Requirements: {b.pickupDetails.requirements}</p>}
  <button type="button" onClick={retry}>Refresh trip</button></Card>
  {partner&&['assigned','arrived'].includes(s)&&<CancellationReviewAction id={id} booking={b} refresh={()=>{retry();refresh()}}/>}
@@ -125,7 +126,7 @@ function Overview({d,partner,root}){
  return <><Card><small>{partner?'OPERATIONS':'DRIVER'}</small><h2>{partner?d.profile?.businessName||d.profile?.displayName||'Fleet overview':d.shifts.some(i=>Date.parse(i.start)<=Date.now()&&Date.parse(i.end)>Date.now())?'On shift':'Off shift'}</h2>
  {!partner&&<p>Park safely before using trip controls.</p>}<Link className="shift-link" to={root+'bookings'}>Review trips <ArrowUpRight size={16}/></Link></Card>
  <div className="metrics">{Object.entries(metrics).map(([k,v],i)=>{const Icon=[CarFront,Users,CalendarDays,Wallet][i%4];return <Card key={k}><Icon size={19}/><small>{k}</small><h2>{v}</h2></Card>})}</div>
- <h2>Needs attention</h2>{trips.filter(t=>['requested','offered','dropped'].includes(t.state)).length?trips.filter(t=>['requested','offered','dropped'].includes(t.state)).map(t=><p key={t._id}><Link to={root+'bookings/'+(t.booking||t._id)}>{label(t.state)} / {t.bookingNumber||t.booking}</Link></p>):<p role="status">Nothing needs attention in the records loaded.</p>}
+ <h2>Needs attention</h2>{trips.filter(t=>['requested','offered','dropped'].includes(t.state)).length?trips.filter(t=>['requested','offered','dropped'].includes(t.state)).map(t=><p key={t._id}><Link to={root+'bookings/'+(t.booking||t._id)}>{label(t.state)} · {t.bookingNumber?shortRef(t.bookingNumber):'Trip …'+String(t.booking).slice(-6)}</Link></p>):<p role="status">Nothing needs attention in the records loaded.</p>}
  {d.more&&Object.entries(d.more).some(([,v])=>v)&&<p><small>Some lists are truncated to the latest records; use History for older entries.</small></p>}
  {partner&&d.team.filter(m=>m.driver?.documentsUntil&&Date.parse(m.driver.documentsUntil)<Date.now()).map(m=><Alert key={m.driver._id}>{m.name}: documents expired</Alert>)}</>
 }
@@ -134,7 +135,7 @@ function History({partner,driver}){
  const {data,error}=useRead('/operations/history?type='+type+'&page='+page)
  return <><Card><label>History type<select value={type} onChange={e=>{select(e.target.value);set(1)}}>
  <option value="reviews">Applications</option>{partner&&<option value="bookings">Bookings</option>}{driver&&<option value="assignments">Assignments</option>}</select></label>
- <Alert>{error}</Alert>{!data&&!error&&<Loader/>}</Card>{data&&<Rows empty="No history records for this type yet." items={data.rows} render={r=><>{when(r.createdAt)} / {r.bookingNumber||r.booking||r.kind} / {r.state||r.status}</>}/>}
+ <Alert>{error}</Alert>{!data&&!error&&<Loader/>}</Card>{data&&<Rows empty="No history records for this type yet." items={data.rows} render={r=><Entry title={r.bookingNumber?shortRef(r.bookingNumber):r.booking?'Trip …'+String(r.booking).slice(-6):r.kind==='pricing'?'Price request':(r.kind==='vehicle'?'Car':r.kind==='commercial'?'Business':label(r.kind))+' papers'} sub={when(r.createdAt)} chips={<Chip s={r.state||r.status}/>}/>}/>}
  <div className="inline">{page>1&&<button type="button" onClick={()=>set(page-1)}>Newer</button>}{data?.more&&<button type="button" onClick={()=>set(page+1)}>Older</button>}</div></>
 }
 
@@ -212,30 +213,30 @@ export default function Operations(){
  <button type="button" disabled={task.busy||!notices.data.unreadCount} onClick={()=>task.run(async()=>{await submit('/notifications/read-all',{});notices.retry()})}>Mark all as read</button>
  <Alert>{task.error}</Alert></Card>
  <Rows empty="No notifications yet." items={notices.data.items} render={i=><>{i.message||label((i.type||'notice').split('/').at(-1))} {!i.readAt&&<strong>Unread</strong>} / {when(i.createdAt)}{!i.readAt&&<button type="button" disabled={task.busy} aria-label={'Mark notification as read: '+(i.message||label((i.type||'notice').split('/').at(-1)))} onClick={()=>task.run(async()=>{await submit('/notifications/'+i._id+'/read',{});notices.retry()})}>Mark read</button>}</>}/></>:<Loader/>
- if(page==='profile'||page==='settings')return <Card><h2>{user.firstName} {user.lastName}</h2><p>{user.email} / {user.phone}</p><p>{user.id}</p><div className="inline"><Link to="/forgot-password">Reset password</Link><Link to="/contact">Support and safety enquiries</Link></div>
- {partner?<><p>Application: {user.partnerStatus} / {d.profile?.businessName} {d.profile?.phone}</p>{action('Business details','/partner/profile',{displayName:'text',businessName:'text',city:'text',address:'text',phone:'tel'},{expectedVersion:d.profile?.__v||0},d.profile||{})}
+ if(page==='profile'||page==='settings')return <Card><h2>{user.firstName} {user.lastName}</h2><p>{[user.email,user.phone&&'+'+user.phone].filter(Boolean).join(' · ')}</p><details><summary>Account ID for support</summary><code>{user.id}</code></details><div className="inline"><Link to="/forgot-password">Reset password</Link><Link to="/contact">Support and safety enquiries</Link></div>
+ {partner?<><p>{d.profile?.businessName||'No business details yet'} <Chip s={user.partnerStatus}/></p><div className="inline">{action('Business details','/partner/profile',{displayName:'text',businessName:'text',city:'text',address:'text',phone:'tel'},{expectedVersion:d.profile?.__v||0},d.profile||{})}
  {d.profile&&action('Invite dispatcher','/partner/staff',{branchId:branches.filter(b=>b.roles.includes('owner')),userId:'text'})}
- {d.staffList.map(m=><p key={m._id}>Dispatcher {m.user} / {m.status} {action('Revoke','/partner/staff/'+m._id+'/revoke')}</p>)}
- {d.profile&&action('Create branch','/partner/branches',{branchCode:'text'})}</>:<p>Driver status: {d.driver?.status||'Awaiting invitation'} / Documents: {d.driver?.documentsUntil?when(d.driver.documentsUntil):'Not verified'}</p>}
+ {d.staffList.map(m=><p key={m._id}>Dispatcher …{String(m.user).slice(-6)} · {label(m.status)} {action('Revoke','/partner/staff/'+m._id+'/revoke')}</p>)}
+ {d.profile&&action('Create branch','/partner/branches',{branchCode:'text'})}</div></>:<p>Driver: {d.driver?label(d.driver.status):'waiting for an invitation'} · Papers: {d.driver?.documentsUntil?'valid until '+when(d.driver.documentsUntil):'not approved yet'}</p>}
  {(partner||d.driver)&&<><p>Use a review reference only, not licence numbers or document images. Submission does not verify a document.</p>{action('Submit document reference','/operations/documents',{reference:'text',expiresAt:time})}</>}
- {!d.reviews?.length&&<p role="status">No document reviews yet.</p>}{d.reviews.map(r=><small key={r._id}>{label(r.kind)} / {when(r.createdAt)} / {r.status} {r.decisionReason} {r.documentsUntil&&' / Expires '+when(r.documentsUntil)}{r.kind!=='pricing'&&<Attachments type="review" target={r._id}/>}</small>)}
- {d.branches.map(b=><div key={b.id}>{b.name} / {b.status} {b.status==='invited'&&partner&&action('Accept dispatch access','/partner/staff/'+b.membership+'/join')}{b.status==='invited'&&!partner&&action('Join branch','/drivers/'+d.driver._id+'/join',{}, {branchId:b.id})}</div>)}</Card>
- if(page==='bookings')return id?<Detail {...{id,d,partner,refresh:retry}}/>:<>{d.more?.bookings&&<p>Latest bookings only. See History for older bookings.</p>}{d.more?.assignments&&<p>Latest assignments only. See History for older assignments.</p>}<Rows empty={partner?'No bookings yet.':'No trip assignments yet.'} items={d.bookings||d.assignments} render={b=><><b>{b.bookingNumber||b.booking}</b> / {label(b.state)} {b.pickupAt&&when(b.pickupAt)} <Deadline at={b.state==='requested'?b.dispatchDue:b.state==='offered'?b.deadline:null}/>{(partner||b.active||b.state==='completed')&&<Link to={root+'bookings/'+(b.booking||b._id)}> Open trip</Link>}</>}/></>
+ {!d.reviews?.length&&<p role="status">No document reviews yet.</p>}{d.reviews.map(r=><div className="row" key={r._id}><Entry title={r.kind==='pricing'?'Price request':(r.kind==='vehicle'?'Car':r.kind==='commercial'?'Business':label(r.kind))+' papers'} sub={['Sent '+when(r.createdAt),r.documentsUntil&&'valid until '+when(r.documentsUntil),r.decisionReason].filter(Boolean).join(' · ')} chips={<Chip s={r.status}/>}>{r.kind!=='pricing'&&<Attachments type="review" target={r._id}/>}</Entry></div>)}
+ {d.branches.map(b=><div key={b.id}>Branch {b.name} <Chip s={b.status}/> {b.status==='invited'&&partner&&action('Accept dispatch access','/partner/staff/'+b.membership+'/join')}{b.status==='invited'&&!partner&&action('Join branch','/drivers/'+d.driver._id+'/join',{}, {branchId:b.id})}</div>)}</Card>
+ if(page==='bookings')return id?<Detail {...{id,d,partner,refresh:retry}}/>:<>{d.more?.bookings&&<p>Latest bookings only. See History for older bookings.</p>}{d.more?.assignments&&<p>Latest assignments only. See History for older assignments.</p>}<Rows empty={partner?'No bookings yet.':'No trip assignments yet.'} items={d.bookings||d.assignments} render={b=><Entry title={b.pickupAt?'Pickup '+when(b.pickupAt):b.bookingNumber?shortRef(b.bookingNumber):'Trip …'+String(b.booking).slice(-6)} sub={b.pickupAt&&b.bookingNumber?'Booking '+shortRef(b.bookingNumber):''} chips={<Chip s={b.state}/>}><Deadline at={b.state==='requested'?b.dispatchDue:b.state==='offered'?b.deadline:null}/>{(partner||b.active||b.state==='completed')&&<Link to={root+'bookings/'+(b.booking||b._id)}>Open trip</Link>}</Entry>}/></>
  if(page==='shifts')return <><Card>{Number.isFinite(d.duty)&&Number.isFinite(d.rest)?<>Configured duty limit {d.duty/3600} hours / minimum rest {d.rest/60} minutes. Adding a shift does not guarantee assignments.</>:'Shift rules are not available from the server right now.'}{branches.length>0&&action('Add shift','/shifts',{branchId:branches,...interval})}</Card><Rows empty="No upcoming shifts. Add a shift to show availability; it does not guarantee work." items={d.shifts} render={s=><>{when(s.start)} to {when(s.end)}</>}/></>
- if(page==='drivers')return <>{action('Invite verified driver','/drivers',{branchId:branches,userId:'text'})}<Rows empty="No drivers in your branches yet." items={d.team} render={m=><><b>{m.name}</b> / {m.status} / {m.driver?.status}<p>Documents: {m.driver?.documentsUntil?when(m.driver.documentsUntil):'Not verified'}</p>{m.status==='suspended'&&action('Reinstate','/partner/drivers/'+m.driver._id+'/reinstate',reason,{branchId:m.branch,expectedVersion:m.version})}{m.status==='active'&&action('Suspend','/partner/drivers/'+m.driver._id+'/suspend',{}, {branchId:m.branch,expectedVersion:m.version})}</>}/></>
+ if(page==='drivers')return <>{action('Invite verified driver','/drivers',{branchId:branches,userId:'text'})}<Rows empty="No drivers in your branches yet." items={d.team} render={m=><Entry title={m.name} sub={'Papers: '+(m.driver?.documentsUntil?'valid until '+when(m.driver.documentsUntil):'not approved yet')} chips={<><Chip s={m.status}/>{m.driver?.status!=='approved'&&<Chip s={m.driver?.status} text="Waiting for approval"/>}</>}>{m.status==='suspended'&&action('Reinstate','/partner/drivers/'+m.driver._id+'/reinstate',reason,{branchId:m.branch,expectedVersion:m.version})}{m.status==='active'&&action('Suspend','/partner/drivers/'+m.driver._id+'/suspend',{}, {branchId:m.branch,expectedVersion:m.version})}</Entry>}/></>
  if(page==='vehicles')return <>{action('Register vehicle','/partner/fleet',{branchId:branches,vehicleNumber:'text',...withCategories(d.vehicleCategories)})}
  {d.oldCars?.length>0&&<Card><h2>Cars from the old site</h2><p>Bring a car over by adding its missing details. It is then checked again before customers can book it.{!branches.length&&' Create a branch first.'}</p>
- {d.oldCars.map(v=><div className="row line" key={v._id}><span><b>{v.vehicleName}</b> / {v.vehicleNumber}</span>{action('Bring over','/partner/fleet',{branchId:branches,...withCategories(d.vehicleCategories)},{vehicleNumber:v.vehicleNumber},v)}</div>)}</Card>}
+ {d.oldCars.map(v=><div className="row line" key={v._id}><span><b>{v.vehicleName}</b> · {v.vehicleNumber}</span>{action('Bring over','/partner/fleet',{branchId:branches,...withCategories(d.vehicleCategories)},{vehicleNumber:v.vehicleNumber},v)}</div>)}</Card>}
  <Rows empty="No vehicles registered yet." items={d.fleet} render={v=>{
  const base='/partner/fleet/'+v._id+'/',version={expectedVersion:v.version}
- return <><b>{v.vehicleName} / {v.vehicleNumber}</b><p>{label(v.vehicleStatus)} / {label(v.adminApproval)} / {plural(v.seatCapacity,'seat')} / {plural(v.luggageCapacity,'bag')}</p>
- <Action name="Submit vehicle documents" path="/operations/documents" fields={{reference:'text',expiresAt:time}} body={{vehicleId:v._id}} refresh={retry}/>
- {v.vehiclePhotos?.length?v.vehiclePhotos.map(src=><img key={src} alt={'Approved photo of '+v.vehicleName+' '+v.vehicleNumber} width="140" loading="lazy" src={src}/>):<p><small>No approved vehicle photos.</small></p>}{v.vehicleStatus!=='inactive'&&<Photo v={v} refresh={retry} enabled={!!d.photosEnabled}/>}
- <details><summary>Policy rates</summary><Rates rates={d.rates[v._id]}/></details>
+ return <Entry title={v.vehicleName} sub={[v.vehicleNumber,plural(v.seatCapacity,'seat'),plural(v.luggageCapacity,'bag')].join(' · ')} chips={v.vehicleStatus==='inactive'?<Chip s="inactive" text="Archived"/>:<Chip s={v.adminApproval} text={v.adminApproval==='pending'?'Waiting for approval':v.adminApproval==='rejected'?'Refused':'Approved'}/>}>
+ <Action name="Send car papers" path="/operations/documents" fields={{reference:'text',expiresAt:time}} body={{vehicleId:v._id}} refresh={retry}/>
+ {v.vehiclePhotos?.length?v.vehiclePhotos.map(src=><img key={src} alt={'Approved photo of '+v.vehicleName+' '+v.vehicleNumber} width="140" loading="lazy" src={src}/>):null}{v.vehicleStatus!=='inactive'&&<Photo v={v} refresh={retry} enabled={!!d.photosEnabled}/>}
+ <details><summary>Prices for this car</summary><Rates rates={d.rates[v._id]}/></details>
  {v.vehicleStatus!=='inactive'&&<div className="inline">{action('Propose rates','/partner/rate-proposals',{depot:'text',from:'text',to:'text',...Object.fromEntries('fixedPaise perKmPaise rentalBasePaise rentalMinutes rentalMeters extraKmPaise extraMinutePaise minimumKm allowancePaise tollsPaise parkingPaise waitMinutePaise additionalPaise'.split(' ').map(k=>[k,k.endsWith('Paise')?'money':'number']))},{vehicleId:v._id})}
- {action('Edit',base+'edit',withCategories(d.vehicleCategories,v.categoryKey),version,v)}{action('Archive',base+'archive',{},version)}{action('Block time','/partner/blocks',{kind:['maintenance','offline','blocked'],...interval,...reason},{branchId:v.branch,vehicleId:v._id})}</div>}</>
+ {action('Edit',base+'edit',withCategories(d.vehicleCategories,v.categoryKey),version,v)}{action('Archive',base+'archive',{},version)}{action('Block time','/partner/blocks',{kind:['maintenance','offline','blocked'],...interval,...reason},{branchId:v.branch,vehicleId:v._id})}</div>}</Entry>
  }}/></>
- if(page==='calendar')return <Rows empty="No dispatch commitments or blocks in the loaded window." items={d.calendar} render={c=><><b>{d.fleet.find(v=>v._id===c.resourceId)?.vehicleNumber} / {c.kind}</b><p>{when(c.start)} to {when(c.end)}</p>{c.blockOwner===user.id&&action('Release','/partner/blocks/'+c.hold+'/release',reason)}</>}/>
+ if(page==='calendar')return <Rows empty="No dispatch commitments or blocks in the loaded window." items={d.calendar} render={c=><Entry title={d.fleet.find(v=>v._id===c.resourceId)?.vehicleNumber||d.team.find(m=>m.driver?._id===c.resourceId)?.name||'Blocked time'} sub={when(c.start)+' to '+when(c.end)} chips={<Chip s={c.kind}/>}>{c.blockOwner===user.id&&action('Release','/partner/blocks/'+c.hold+'/release',reason)}</Entry>}/>
  if(page==='analytics'&&partner)return <PartnerAnalytics/>
  if(page==='activity'&&!partner)return <DriverActivity/>
  if(page==='settlements'&&partner)return <PartnerSettlements/>
@@ -244,7 +245,7 @@ export default function Operations(){
  {['commission','earnings','net_pending','cash','refund_due','adjustment','settlement_adjustment'].map(k=><div className="line" key={k}>{label(k)}<b>{money(d.totals[k]||0)}</b></div>)}
  <p>Adjusted net pending: {money((d.totals.settlement_adjustment||0)+(d.totals.net_pending||0))}</p>
  Reported cash: {money(d.summary.reduce((a,b)=>a+b.cash,0))}<p><small>Online payments and payouts are disabled. Figures are calculated records only, not money sent.</small></p>
- <a href="/api/v2/partner/statements?csv=1" download>Download statement entries (CSV)</a></Card><Rows empty="No ledger entries yet. Online payments and payouts are disabled; nothing here is a payout promise." items={d.ledger} render={l=><>{when(l.createdAt)} / {label(l.kind)} / {money(l.amountPaise)}<small>{l.booking}</small></>}/></>
+ <a href="/api/v2/partner/statements?csv=1" download>Download statement entries (CSV)</a></Card><Rows empty="No ledger entries yet. Online payments and payouts are disabled; nothing here is a payout promise." items={d.ledger} render={l=><Entry title={label(l.kind)} sub={when(l.createdAt)} chips={<b>{money(l.amountPaise)}</b>}/>}/></>
  return <Overview {...{d,partner,root}}/>
  }
  const tabIcons={overview:LayoutGrid,bookings:partner?BookOpen:Route,vehicles:CarFront,drivers:Users,calendar:CalendarDays,earnings:Wallet,analytics:BarChart3,settlements:HandCoins,shifts:Clock,declared:PenLine,activity:Activity,notifications:Bell,history:HistoryIcon,profile:CircleUser}

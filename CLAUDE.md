@@ -13,6 +13,8 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - Tokens: `styles/brand.css`. Composition, depth and motion: `styles/experience.css`. Light teal/navy, Inter. Keep surfaces light: no dark panels, header or footer. Three button kinds only: `.primary`, plain `button`, `.text`. Ripple and card glow: `src/motion.js`. Entrance motion must not move sideways (it widens phone pages).
 - Hero vehicle: `scene/vehicle.js`, three.js, loaded only when the scene may run. It draws `public/travel/hero-car.glb` (textured, meshopt), a reduced CC BY 4.0 Innova Zenix model: keep the credit on the About page and in `public/travel/CREDITS.md`. The CSP blocks WebAssembly and blob: fetches, hence the plain JS decoder and `TextureLoader`. Static `public/travel/hero-vehicle.webp` is shown for reduced motion, save-data, weak devices and no WebGL. Never present it as a partner's car.
 
+- Admin lists: `client/src/AdminRecords.jsx` (cards with one next step; log-like records stay tables). `server/v2/names.js` adds readable names and approval steps to staff answers. Use plain words, never raw field names or IDs, and keep rare pages under Advanced.
+
 ## Rules
 - Integer paise. Fares, availability, roles and payment status come from the server only.
 - Money received = acknowledged cash + captured online. `net_pending` deliberately subtracts cash only: online money is held by the platform.
@@ -24,6 +26,7 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - Partner documents: `server/services/documents.js` (Amazon S3 + GuardDuty; no clean verdict means nothing is stored). Car photos: `server/services/vehiclePhotos.js` (Cloudinary, staff approve). Pictures are always re-encoded by `services/images.js`. All off until the owner sets the keys and allow switches.
 - SMS codes: `client/src/customer/otp.jsx`. MSG91 needs its hCaptcha box loaded and ticked first, so keep `hcaptcha.com` in the CSP (both vercel files and `index.html`). Its tracker `pass.hostnsoft.com` stays blocked on purpose.
 - Single admin: `TRIPZOVA_SINGLE_ADMIN=yes` lets one admin approve their own price rules and launch invites (owner choice, 2027-01-02). Commission agreements still need a second reviewer. While uploads are off, papers are checked in person: admin Approvals, "Check original papers". Partners bring old-site cars over from Fleet.
+- Requests are counted per visitor by the first `x-forwarded-for` address, because all visitors arrive through one proxy (`server/app.js`).
 - Never commit `.env`. Never point local tools at production MongoDB; the one exception is the read-only `server/scripts/backup-database.js`, run by the owner.
 
 ## Commands

@@ -20,13 +20,13 @@ export function Conversation({menu,role,contact}){
  {menu.escalate&&(contact||role)&&<button type="button" className="primary" disabled={!contact} onClick={()=>contact(path.map(n=>n.question).join(' / '))}>Contact support</button>}
  </div>
 }
-export function Ticket({item,staff=false,refresh}){
+export function Ticket({names={},item,staff=false,refresh}){
  const task=useTask()
  return <Card><h3>{item.category} · {item.status}</h3>
  <small>{item._id} {item.booking&&' · Booking '+item.booking}</small>
  <Attachments type="case" target={item._id} staff={staff}/>
  {staff&&item.targetAt&&<p>Response target: {when(item.targetAt)}</p>}{staff&&!item.targetAt&&<p><small>No response target is configured; no SLA is claimed for this case.</small></p>}
- {staff&&<p>Reporter {item.owner} · Agent {item.agent||'Unassigned'}</p>}
+ {staff&&<p>Reporter {names[item.owner]||item.owner} · Agent {item.agent||'Unassigned'}</p>}
  {item.eventsMore&&<p><small>Showing the latest {item.events.length} of {item.eventsTotal} messages.</small></p>}
  {!item.events?.length&&<p role="status">No messages on this case yet.</p>}{item.events.map((e,i)=><p key={i}><small>{when(e.at)} · {e.status} {e.internal?' · Internal note':''}</small><br/>{e.message}</p>)}
  <form onSubmit={e=>{

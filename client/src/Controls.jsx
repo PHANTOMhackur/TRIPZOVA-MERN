@@ -84,7 +84,7 @@ export function Decision({name,row,refresh}){
   drivers:['pending','suspended','rejected'],schedule:row.kind==='admin_block'&&row.state==='active'?['release']:[],fleet:['pending','rejected','correct','block'],approvals:row.status==='pending'?['approved','rejected']:[],
   reconcile:row.state==='completed'?['Settlement correction']:[]})[name]
  if(!choices?.length)return null
- return <details><summary>Manage</summary><form onSubmit={e=>{
+ return <details><summary>Change</summary><form onSubmit={e=>{
    e.preventDefault()
    const values=Object.fromEntries(new FormData(e.currentTarget))
    task.run(async()=>{
@@ -95,7 +95,7 @@ export function Decision({name,row,refresh}){
     select('');refresh()
    })
  }}>
- <label>Decision<select required value={action} onChange={e=>select(e.target.value)}><option value="">Choose</option>{choices.map(x=><option key={x}>{x}</option>)}</select></label>
+ <label>Decision<select required value={action} onChange={e=>select(e.target.value)}><option value="">Choose</option>{choices.map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
  {action==='block'&&<><DateTimePicker title="Start" name="start" past/><DateTimePicker title="End" name="end" past/></>}
  {action==='correct'&&<label>Corrected registration<input required name="registration"/></label>}
  {action==='rename'&&<label>Branch code<input name="branchCode" required/></label>}
@@ -142,13 +142,13 @@ function VerifyPhone(){
 }
 export function Profile(){
  const {user,refreshAuth}=useAuth(),task=useTask(),{data,retry}=useRead('/privacy'),[saved,set]=useState('')
- return <><form onSubmit={e=>{
+ return <><form className="profile-form" onSubmit={e=>{
    e.preventDefault()
    const values=Object.fromEntries(new FormData(e.currentTarget))
    set('');task.run(async()=>{await submit('/profile',values);await refreshAuth();set('Profile updated')})
  }}>
  {['firstName','lastName','city','address'].map(k=><label key={k}>{({firstName:'First name',lastName:'Last name',city:'City',address:'Address'})[k]}<input name={k} autoComplete={({firstName:'given-name',lastName:'family-name',city:'address-level2',address:'street-address'})[k]} required={k.endsWith('Name')} defaultValue={user[k]} maxLength={180}/></label>)}
- <button type="submit" disabled={task.busy}>{task.busy?'Saving…':'Save profile'}</button><p role="status" aria-live="polite">{saved}</p></form>
+ <button type="submit" className="primary" disabled={task.busy}>{task.busy?'Saving…':'Save profile'}</button><p role="status" aria-live="polite">{saved}</p></form>
  <VerifyPhone/>
  <ContactChange/>
  {!data&&<p role="status">Loading privacy choices…</p>}{data&&<form onSubmit={e=>{
@@ -164,35 +164,37 @@ export function Profile(){
 }
 // Free route while uploads are off: staff see the original papers in person and
 // record it. Each paper becomes an audited, time-limited entry on the review.
-export function PapersChecked({review,refresh}){
+export function PapersChecked({review,refresh,approve}){
  const [open,set]=useState(false),[seen,mark]=useState([]),task=useTask()
  const {data,error,retry}=useRead(open?'/evidence/review/'+review._id:null),{data:done,retry:again}=useRead(open?'/control/exemptions/'+review._id:null)
  const needed=data?.requiredDocTypes||[],have=(done?.rows||[]).filter(r=>!r.revokedAt&&new Date(r.expiresAt)>=new Date(review.documentsUntil)).map(r=>r.docType),left=needed.filter(t=>!have.includes(t))
- return <details onToggle={e=>set(e.currentTarget.open)}><summary>Check original papers</summary>
+ return <details className="go" onToggle={e=>set(e.currentTarget.open)}><summary>Check original papers</summary>
  {open&&!data&&!error&&<p role="status">Loading the list…</p>}
  {data&&!data.requiredDocTypes&&<p>The list of required papers is not set yet, so nothing can be approved.</p>}
  {have.length>0&&<p role="status">Recorded: {have.map(label).join(', ')}</p>}
+ {data?.rows?.some(r=>r.decision==='approved')&&left.length>0&&<p>Some papers were uploaded and approved. If they cover the whole list, <button type="button" className="text" disabled={task.busy} onClick={()=>task.run(async()=>{await approve('Uploaded papers checked');refresh()})}>approve with the uploaded papers</button>.</p>}
  {data?.requiredDocTypes&&done&&(left.length?<form onSubmit={e=>{
    e.preventDefault()
    const reason=('Original seen in person: '+new FormData(e.currentTarget).get('note').trim()).slice(0,180)
    task.run(async()=>{
      try{for(const docType of left)await submit('/control/exemptions/'+review._id,{docType,reason,expiresAt:new Date(review.documentsUntil).toISOString()})}
      finally{again()}
+     await approve(reason)
      refresh()
    })
  }}><p>Tick each paper only after you have seen the original. No copy is stored here, so keep your own.</p>
  {left.map(t=><label key={t}><input type="checkbox" required checked={seen.includes(t)} onChange={e=>mark(e.target.checked?[...seen,t]:seen.filter(x=>x!==t))}/>{label(t)}</label>)}
  <label><input type="checkbox" required/>None of them expires before {when(review.documentsUntil)}</label>
- <p><small>That date came from the partner. If a paper ends sooner, reject this and ask for the right date.</small></p>
+ <p><small>That date came from the partner. If a paper ends sooner, refuse this and ask for the right date.</small></p>
  <label>Note, such as where you saw them<input required name="note" maxLength={120}/></label>
- <button type="submit" disabled={task.busy}>{task.busy?'Recording…':'I have seen these originals'}</button></form>:<p role="status">All required papers are recorded. Choose “approved” under Manage to finish.</p>)}
+ <button type="submit" className="primary" disabled={task.busy}>{task.busy?'Saving…':'I saw these papers, approve'}</button></form>:<div><p role="status">All needed papers are recorded.</p><button type="button" className="primary" disabled={task.busy} onClick={()=>task.run(async()=>{await approve('Papers checked');refresh()})}>Approve</button></div>)}
  <Alert>{error||task.error}</Alert>{error&&<button type="button" onClick={retry}>Retry</button>}</details>
 }
 export function Attachments({type,target,staff=false}){
  const [open,set]=useState(false),path='/evidence/'+type+'/'+target,{data,retry,error}=useRead(open?path:null),task=useTask()
- return <details onToggle={e=>set(e.currentTarget.open)}><summary>Private attachments</summary>
- {open&&!data&&!error&&<p role="status">Loading attachments…</p>}
- {data&&!data.rows?.length&&<p role="status">No private attachments yet.</p>}
+ return <details onToggle={e=>set(e.currentTarget.open)}><summary>Uploaded papers</summary>
+ {open&&!data&&!error&&<p role="status">Loading…</p>}
+ {data&&!data.rows?.length&&<p role="status">No papers uploaded yet.</p>}
  {data?.rows.map(r=><div key={r._id}>{r.docType?r.docType+' · ':''}{r.status==='clean'?<a href={'/api/v2'+path+'/'+r._id}>Download</a>:r.status==='quarantine'?'Refused by the virus check':label(r.status)} · {when(r.expiresAt)} / {r.decision}
  {staff&&r.status==='clean'&&r.decision==='pending'&&<form onSubmit={e=>{
    e.preventDefault()

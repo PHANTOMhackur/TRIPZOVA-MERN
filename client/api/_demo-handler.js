@@ -1248,6 +1248,8 @@ export default function handler(req, res) {
       ops.extra.audit = ops.extra.audit.slice(-10);
     }
     if (sub === 'photos') return send(200, {rows: [], more: false, nextCursor: null, demo: true});
+    if (sub === 'partners') return send(200, {demo: true, partners: Object.values(ACCOUNTS).filter(a => a.role === 'partner')
+      .map(a => ({id: a.id, name: a.firstName + ' ' + a.lastName, business: '', status: a.partnerStatus || 'approved'}))});
     if (sub === 'me') return send(200, {scopes: STAFF_SCOPES, staffUntil: staffUntil(), demo: true});
     if (sub === 'verify' && method === 'POST') {
       if (String(body.code || '') !== DEMO_MFA_CODE) {
