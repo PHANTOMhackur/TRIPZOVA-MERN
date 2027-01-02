@@ -349,6 +349,39 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
     await rider.getByText('We will return one toll').waitFor({ timeout: 9000 });
     await rider.getByText('Seen by support').first().waitFor();
     assert.equal(await rider.getByRole('textbox', { name: 'Message' }).inputValue(), 'Half typed');
+    // Staff close the chat; the customer still reads it, finds it again from
+    // the chat button, and can open it by writing.
+    await card.getByRole('button', { name: 'Close chat' }).click();
+    await card.getByText('The customer can still read it.').waitFor();
+    await rider.getByText('This chat is closed.').waitFor({ timeout: 9000 });
+    await rider.getByText('We will return one toll').waitFor();
+    await rider.getByRole('button', { name: 'Open support' }).click();
+    const chat = rider.getByRole('dialog');
+    await chat.getByRole('button', { name: /Your last chat/ }).click();
+    await chat.getByText('We will return one toll').waitFor();
+    await rider.setViewportSize({ width: 390, height: 844 });
+    await rider.screenshot({ path: require('node:path').join(__dirname, '../../screenshots/customer-last-chat.png') });
+    await chat.getByRole('textbox', { name: 'Message' }).fill('One more question');
+    await chat.getByRole('button', { name: 'Reply and reopen' }).click();
+    await card.getByText('One more question').waitFor({ timeout: 9000 });
+    await card.getByRole('button', { name: 'Close chat' }).click();
+    await card.getByRole('button', { name: 'Open again' }).click();
+    await card.getByText('Chat opened again by support.').waitFor();
+    // A long chat: the earlier messages can be read too, in order, once each.
+    const long = await M.HelpCase.findOne({ owner: accounts.customer._id, 'events.message': 'I paid the toll twice' });
+    for (let i = 1; i <= 25; i++) long.events.push({ actor: accounts.customer._id, at: new Date(), message: 'Line ' + i, status: 'open' });
+    await long.save();
+    await chat.getByText('Line 25', { exact: true }).waitFor({ timeout: 9000 });
+    const texts = () => chat.locator('.talk p').allTextContents();
+    const everything = long.events.map(e => e.message);
+    assert.deepEqual(await texts(), everything.slice(-20));
+    await chat.getByRole('button', { name: 'Show earlier messages' }).click();
+    await chat.getByText('I paid the toll twice').waitFor();
+    assert.deepEqual(await texts(), everything);
+    await chat.getByRole('textbox', { name: 'Message' }).fill('Last line');
+    await chat.getByRole('button', { name: 'Reply', exact: true }).click();
+    await chat.locator('.talk').getByText('Last line').waitFor();
+    assert.deepEqual(await texts(), [...everything, 'Last line']);
     assert.equal(await rider.evaluate(() => fetch('/api/v2/control/enquiries').then(r => r.status)), 403);
     assert.deepEqual(await rider.evaluate(() => fetch('/api/v2/pulse').then(r => r.json()).then(d => Object.keys(d.areas).sort())), ['bookings', 'cases', 'notices']);
     assert.equal(await page.evaluate(() => window.samePage), true);

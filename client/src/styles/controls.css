@@ -218,3 +218,7 @@ body .tz .talk small{color:var(--muted)}
 body .tz .case-head{justify-content:space-between}
 body .tz .case-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 body .tz .enquiry-text{white-space:pre-wrap;overflow-wrap:anywhere}
+body .tz .case-closed{padding:10px 14px;border-radius:12px;background:#f1f6f6;color:var(--muted)}
+body .tz button.last-chat{display:grid;gap:4px;justify-items:start;width:100%;height:auto;padding:14px 16px;margin-bottom:16px;text-align:left;white-space:normal}
+body .tz .last-chat span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:400;color:var(--navy);overflow-wrap:anywhere}
+body .tz .last-chat small{color:var(--muted);font-weight:500}

@@ -132,9 +132,9 @@ router.get('/help/trips',allow('customer','traveller','partner','driver'),async(
 router.get('/help/cases/:id/events',async(req,res)=>{
   check(db.isObjectIdOrHexString(req.params.id))
   const {before,limit}=eventQuery(req)
-  const c=await Case.findOne({_id:req.params.id,owner:req.user._id}).select('events').lean()
+  const c=await Case.findOne({_id:req.params.id,owner:req.user._id}).select('owner events').lean()
   if(!c)fail(404,'NOT_FOUND')
-  res.json(eventPage(c.events,false,before,limit))
+  res.json(eventPage(c.events,false,before,limit,c.owner))
 })
 router.post('/help/cases',allow('customer','traveller','partner','driver'),async(req,res)=>{
   const {kind,category,booking,message}=req.body
