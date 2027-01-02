@@ -3,7 +3,7 @@ import {useState} from 'react'
 
 import {Alert,Card,Modal,useTask,useRead} from './customer/ui'
 import {submit,sendFile,label,get,when,patch} from './customer/api'
-import {otp,otpReady,otpToken,OtpCheck} from './customer/otp'
+import {otp,otpReady,otpToken,OtpCheck,SmsNote} from './customer/otp'
 import {useAuth} from './context/AuthContext'
 
 export function Security(){
@@ -137,7 +137,7 @@ function VerifyPhone(){
    })
  }}>
  <label>Mobile number<input required name="phone" type="tel" readOnly={Boolean(sent)} defaultValue={user.contactPhone} pattern="([+]?91)?[6-9][0-9]{9}"/></label>{open&&<OtpCheck key={round} hidden={Boolean(sent)}/>}
- {sent&&<label>Verification code<input required name="code" autoComplete="one-time-code" inputMode="numeric"/></label>}
+ {sent&&<><SmsNote/><label>Verification code<input required name="code" autoComplete="one-time-code" inputMode="numeric"/></label></>}
  <button type="submit" disabled={task.busy}>{sent?'Verify number':'Send code'}</button><Alert>{task.error}</Alert></form></details>
 }
 export function Profile(){

@@ -4,7 +4,7 @@ import {useAuth} from '../context/AuthContext'
 import {roleHome} from '../utils/auth'
 import {Alert,Button,Field,PasswordField,Logo,Loader,useTask,useRead} from './ui'
 import {submit} from './api'
-import {otp,otpReady,otpToken,OtpCheck} from './otp'
+import {otp,otpReady,otpToken,OtpCheck,SmsNote} from './otp'
 const titles={login:'Welcome back',register:'Create account','google-account-type':'Choose account type','forgot-password':'Recover account','reset-password':'Set new password'}
 const googleNotices={cancelled:'Google sign-in was cancelled. Nothing was changed.',failed:'Google sign-in could not be completed. Please try again.',existing:'This email already has a TRIPZOVA account. Sign in with your email and password.'}
 const GoogleMark=()=><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.7 1.2 9.2 3.6l6.9-6.9C35.9 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-8-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-8 6.2C6.5 42.6 14.6 48 24 48z"/></svg>
@@ -59,7 +59,7 @@ export default function Auth({mode}){
     {(mode==='register'||forgot||login&&!phoneMode)&&<Field title="Email" name="email" type="email" autoComplete="email" readOnly={signup&&sent}/>}
     {(mode==='register'||reset||login&&!phoneMode)&&<PasswordField key={mode} minLength={login?1:8} autoComplete={login?'current-password':'new-password'}/>}
     {phoneMode&&<><Field title="Mobile number" name="phone" readOnly={sent&&!free} type="tel" autoComplete="tel" inputMode="tel" pattern="([+]?91)?[6-9][0-9]{9}" placeholder="10-digit mobile number"/>{sms&&<OtpCheck key={round} hidden={sent}/>}
-      {sent&&<><Field title="Verification code" name="code" autoComplete="one-time-code" inputMode="numeric"/><button type="button" onClick={e=>{const email=e.currentTarget.form.elements.email?.value;task.run(async()=>{if(free)notify((await submit('/auth/email-code',{email})).message);else{await otp('retryOtp',11);notify('A new code has been requested.')}})}}>Resend code</button>
+      {sent&&<>{sms&&<SmsNote/>}<Field title="Verification code" name="code" autoComplete="one-time-code" inputMode="numeric"/><button type="button" onClick={e=>{const email=e.currentTarget.form.elements.email?.value;task.run(async()=>{if(free)notify((await submit('/auth/email-code',{email})).message);else{await otp('retryOtp',11);notify('A new code has been requested.')}})}}>Resend code</button>
       <button type="button" className="text" onClick={()=>{setSent(false);notify('');again(round+1)}}>Change details</button></>}
       {sms&&!otpReady&&<Alert>Mobile verification is not configured on this site.</Alert>}</>}
     {notice&&<p role="status" aria-live="polite">{notice}</p>}<Alert>{task.error}</Alert>
