@@ -50,7 +50,7 @@ export function duration(minutes){
 export const feeTiers=tiers=>[...tiers].sort((a,b)=>b.minSec-a.minSec).map((t,i,all)=>({...t,
   text:t.minSec>0?duration(t.minSec/60)+' or more before pickup':i?'Less than '+duration(all[i-1].minSec/60)+' before pickup':'Any time before pickup'}))
 export function message(e){
-  const sms={otp:'That code did not work. Check it, or request another one.','otp-captcha':'Tick the “I am human” box first, then press Send code.','otp-send':'The code could not be sent. Check the number and try again in a few minutes.','otp-blocked':'SMS codes could not start. Turn off any ad blocker for this site, then reload the page.'}[e.message]
+  const sms={otp:'That code did not work. Check it, or request another one.','otp-login':'No verified account uses this mobile number yet. Create an account, or sign in with email or Google.','otp-captcha':'Tick the “I am human” box first, then press Send code.','otp-send':'The code could not be sent. Check the number and try again in a few minutes.','otp-blocked':'SMS codes could not start. Turn off any ad blocker for this site, then reload the page.'}[e.message]
   if(sms)return sms
   if(!e.response)return e.message==='unknown'?'The server may have received this request. Retry to check it before continuing.':'Connection interrupted. Check your network and try again.'
   const {status,data}=e.response
