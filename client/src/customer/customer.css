@@ -435,7 +435,7 @@
 .tz .skeleton-bar.short{width:55%}
 @keyframes tz-shimmer{from{background-position:180% 0}to{background-position:-20% 0}}
 @keyframes tz-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.tz .panel,.tz .destinations,.tz .workspace .box,.tz .auth{animation:tz-rise .45s ease both}
+.tz .panel,.tz .destinations,.tz .workspace .box,.tz .auth{animation:tz-rise .45s ease backwards}
 .tz .destinations{animation-delay:.06s}
 .tz dialog[open]{animation:tz-rise .25s ease both}
 .tz a,.tz button{transition:background-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease}

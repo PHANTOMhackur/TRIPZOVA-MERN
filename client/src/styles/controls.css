@@ -66,6 +66,9 @@ body .tz .ride-sort select:not(#_){width:auto;flex:1 1 200px;max-width:320px}
 
 /* Location suggestions: same card as the menus, and floating, so nothing below moves. */
 body .tz .location-menu{border-color:#d3e6e2;border-radius:18px;box-shadow:0 24px 50px -18px #1b484559,0 4px 14px #1b48451a;animation:none}
+/* The card with an open list comes to the front, so the next card cannot cover it. */
+body .tz :is(.box,.panel,.auth,.options,.ride-option,.row):has(.location-menu):not(#_){position:relative;z-index:6}
+body .tz .panel:has(.location-menu) .swap:not(:focus){visibility:hidden}
 body .tz .location-list{padding:8px}
 body .tz .location-option{align-items:center;min-height:50px;border-radius:12px}
 body .tz .location-option svg{margin:0}
@@ -168,7 +171,7 @@ body .tz.dash .tools .tzdp-label{font-size:13px;font-weight:600;line-height:1.5}
 .tz .deadline{padding:6px 12px;border-radius:10px;background:#fef3dc;color:#7a4a00;font-size:14px}
 
 /* Customer account pages */
-.tz .account-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;flex:none}
+body .tz .account-menu{display:grid;align-items:stretch;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;flex:none}
 body .tz .account-menu a{display:flex;align-items:center;gap:14px;min-height:76px;margin:0;padding:14px 16px;box-sizing:border-box;border:1px solid var(--stroke);border-radius:16px;background:#fff;color:var(--navy);text-decoration:none;transition:border-color .18s,background-color .18s}
 body .tz .account-menu a:hover{border-color:#94cfc6;background:#f8fcfb}
 .tz .account-menu a>span:nth-child(2){min-width:0;flex:1;display:grid;gap:2px}
