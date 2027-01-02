@@ -169,7 +169,7 @@ test('customer browser journey',async t=>{
     assert.equal(await require('../models/Booking').countDocuments(),1)
     await shot('trip',820,1180)
     await button(/Reschedule/).click()
-    await page.getByLabel('New pickup').fill(iso(86400000).slice(0,16))
+    await page.locator('[name=pickupAt]').fill(iso(86400000).slice(0,16))
     await page.getByLabel(/Reason or flight/).fill('Flight delayed')
     await button(/Request new quote/).click()
     await button(/Accept change/).click()

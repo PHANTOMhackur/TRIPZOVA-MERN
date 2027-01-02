@@ -44,6 +44,7 @@
 // record is stored for them server-side). Double submits are guarded by
 // useTask. There is no delete helper in customer/api.js, so DELETE uses
 // fetch against the same /api/v2 base with credentials included.
+import DateTimePicker from './customer/DateTimePicker'
 import {useId,useRef,useState} from 'react'
 import {Alert,Button,Card,Loader,Modal,useRead,useTask} from './customer/ui'
 import {get,label,money,patch,submit,when} from './customer/api'
@@ -327,8 +328,8 @@ export function DriverDeclaredWork(){
   <p>Work you do offline or for another platform still counts toward your duty caps, driving limits and rest rules on TRIPZOVA, so declare it here before accepting trips. If you leave driving minutes blank, the whole period counts as driving time. You can edit or delete a declared period below if you make a mistake.</p>
   <form ref={formRef} className="oop-form" onSubmit={onSubmit} noValidate>
    <div className="oop-cols">
-    <label htmlFor={uid+'-start'}>Start<input id={uid+'-start'} type="datetime-local" required value={form.start} onChange={set('start')}/></label>
-    <label htmlFor={uid+'-end'}>End<input id={uid+'-end'} type="datetime-local" required value={form.end} onChange={set('end')} aria-describedby={uid+'-span-hint'}/></label>
+    <DateTimePicker title="Start" id={uid+'-start'} past value={form.start} onChange={set('start')}/>
+    <DateTimePicker title="End" id={uid+'-end'} past value={form.end} onChange={set('end')} describedBy={uid+'-span-hint'}/>
    </div>
    <small id={uid+'-span-hint'}>One period can cover at most 24 hours.</small>
    <div className="oop-cols">
@@ -424,7 +425,7 @@ export function CancellationReviewAction({id,booking,refresh}){
    <form className="oop-form" onSubmit={onSubmit} noValidate>
     <p>Submitting this report does not cancel the booking or charge the customer. Staff review decides, and approval normally needs documented arrival, a 15-minute grace period after arrival, a contact attempt, and no valid reason from the customer. While the review is pending, nothing is charged; if approved, the fee is capped at the lower of 10% of the fare and ₹100, ledger only, with no automatic debit.</p>
     <label className="oop-check" htmlFor={uid+'-documented'}><input id={uid+'-documented'} type="checkbox" checked={form.documentedArrival} onChange={check('documentedArrival')}/><span>Arrival was documented (for example, the driver marked arrived at pickup)</span></label>
-    <label htmlFor={uid+'-arrived'}>Arrival time{booking.arrivedAt?'':' (optional)'}<input id={uid+'-arrived'} type="datetime-local" value={form.arrivedAt} onChange={e=>setForm(f=>({...f,arrivedAt:e.target.value}))}/></label>
+    <DateTimePicker title={'Arrival time'+(booking.arrivedAt?'':' (optional)')} id={uid+'-arrived'} past required={false} value={form.arrivedAt} onChange={e=>setForm(f=>({...f,arrivedAt:e.target.value}))}/>
     <label className="oop-check" htmlFor={uid+'-contact'}><input id={uid+'-contact'} type="checkbox" checked={form.contactAttempted} onChange={check('contactAttempted')}/><span>We tried to contact the customer</span></label>
     <label className="oop-check" htmlFor={uid+'-valid'}><input id={uid+'-valid'} type="checkbox" checked={form.validReason} onChange={check('validReason')}/><span>The customer gave a valid reason for not showing up (staff should not charge a fee)</span></label>
     <label htmlFor={uid+'-reason'}>Reason<textarea id={uid+'-reason'} required maxLength={180} rows={3} value={form.reason} onChange={e=>setForm(f=>({...f,reason:e.target.value}))} aria-describedby={uid+'-reason-hint'}/></label>

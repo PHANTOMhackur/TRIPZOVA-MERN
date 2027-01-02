@@ -1,3 +1,4 @@
+import DateTimePicker from './customer/DateTimePicker'
 import {useState,useEffect} from 'react'
 import {useLocation} from 'react-router-dom'
 import {useAuth} from './context/AuthContext'
@@ -92,7 +93,7 @@ function Actions({name,row,refresh}){
    })
  }}>
  <select name="action" required defaultValue="" aria-label={"Action for record "+row._id}><option value="">Choose action</option>{choices.map(x=><option key={x} value={x}>{label(x)}</option>)}</select>
- {choices[0]==='approve'?<><label>Documents valid until<input required name="documentsUntil" type="datetime-local"/></label>
+ {choices[0]==='approve'?<><DateTimePicker title="Documents valid until" name="documentsUntil"/>
  {name==='drivers'&&<><label>Branch ID<input name="branchId" required/></label><label>Reviewed person reference<input name="verifiedPersonRef" required/></label></>}<label>Review reason<input name="reason" required maxLength={180}/></label></>:<label>Reason<input name="reason" required maxLength={200}/></label>}
  <button type="submit" disabled={task.busy}>Confirm</button><Alert>{task.error}</Alert></form>
 }
@@ -125,7 +126,7 @@ function View({name}){
  const {data,error,retry}=useRead('/control/'+name+'?page='+page+'&'+query)
  return <><h1>{name==='menu'?'Chatbot':label(name)}</h1>
  {!['menu','settings','health','duplicates'].includes(name)&&<form className="tools" onSubmit={e=>{e.preventDefault();set(1);filter(new URLSearchParams(new FormData(e.currentTarget)).toString());retry()}}>
- <label>Created from (UTC)<input name="from" type="date"/></label><label>Through (UTC)<input type="date" name="to"/></label>
+ <DateTimePicker title="Created from (UTC)" name="from" dateOnly past required={false}/><DateTimePicker title="Through (UTC)" name="to" dateOnly past required={false}/>
  {name!=='overview'&&<label>Record ID<input name="id"/></label>}
  {['accounts','bookings','fleet','approvals','support','safety','drivers','notices'].includes(name)&&<label>Exact status<input name="state"/></label>}
  {['accounts','fleet','bookings','branches','support','safety'].includes(name)&&<label>Search prefix<input name="search"/></label>}

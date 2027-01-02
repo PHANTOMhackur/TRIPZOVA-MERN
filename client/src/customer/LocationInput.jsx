@@ -164,7 +164,6 @@ export default function LocationInput({
       </span>
       {loading && <LoaderCircle className="location-spinner" size={18} aria-hidden="true"/>}
     </label>
-    {!googlePlacesEnabled&&open&&!items.length&&!loading&&!remoteFailed&&text.trim().length>=3&&<button type="button" onClick={()=>suggest(text,true)}>Search OpenStreetMap</button>}
     {googlePlacesEnabled&&<>
       <button type="button" onClick={selectPin}>Choose on map</button>
       <dialog ref={dialog} aria-label={label+' map'} onClose={()=>{revision.current++;map.current=null}}>
@@ -177,9 +176,8 @@ export default function LocationInput({
         <button type="button" onClick={()=>dialog.current.close()}>Cancel</button>
       </dialog>
     </>}
-    {open && (items.length > 0 || loading || remoteFailed) &&
+    {open && (items.length > 0 || loading || remoteFailed || text.trim().length >= 3) &&
       <div className="location-menu">
-        {(!googlePlacesEnabled||remoteFailed)&&text.trim().length>=3&&<button type="button" onClick={()=>suggest(text,true)}>Search OpenStreetMap</button>}
         <ul className="location-list" role="listbox" id={listId} aria-label={label + ' suggestions'}>
           {items.map((place, i) => {
             const TypeIcon = TYPE_ICON[place.type] || MapPin
@@ -200,13 +198,15 @@ export default function LocationInput({
               No matches — you can still search with the place as typed.
             </li>}
         </ul>
-        <p className="location-attribution">
+        {(!googlePlacesEnabled||remoteFailed)&&text.trim().length>=3&&<div className="location-more"><button type="button" disabled={loading} onMouseDown={e=>e.preventDefault()} onClick={()=>suggest(text,true)}>{loading?'Searching…':'Search more places'}</button></div>}
+        {/* The open-data credit is a licence condition, shown with that data only. */}
+        {(remoteFailed||googlePlacesEnabled||items.some(p=>p.source==='nominatim'))&&<p className="location-attribution">
           {remoteFailed
             ? 'Live place search unavailable — showing saved places. Free text still works.'
             : googlePlacesEnabled
               ? 'Google Maps'
               : <>Place data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</>}
-        </p>
+        </p>}
       </div>}
   </div>
 }

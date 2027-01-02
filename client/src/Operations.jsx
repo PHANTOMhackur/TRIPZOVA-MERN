@@ -1,3 +1,4 @@
+import DateTimePicker from './customer/DateTimePicker'
 import Help from './Help'
 import {Attachments} from './Controls'
 import {PartnerSettlements,DriverDeclaredWork,CancellationReviewAction} from './OwnerOpsPartner'
@@ -66,7 +67,7 @@ function Action({name,path,body={},fields={},defaults={},refresh,onResult}){
  }
  task.run(async()=>{const r=await command(open.path,x,user.id);if(r.denied){task.warn('Verification failed');return}set(false);onResult?.(r);refresh()})
  }}>
- {Object.entries(fields).map(([k,t])=><label key={k}>{fieldLabel(k,t)}
+ {Object.entries(fields).map(([k,t])=>t==='datetime-local'?<DateTimePicker key={k} title={fieldLabel(k,t)} name={k} past/>:<label key={k}>{fieldLabel(k,t)}
  {Array.isArray(t)?<select name={k} required defaultValue={defaults[k]||''}><option value="">Choose</option>{t.map(v=><option key={v.id||v} value={v.id||v}>{v.name||v}</option>)}</select>:<input name={k} type={t==='money'?'number':t} required defaultValue={defaults[k]} maxLength={300} {...(t==='money'?{inputMode:'decimal',min:0,step:.01}:t==='number'?{inputMode:'numeric'}:t==='password'?{inputMode:'numeric',autoComplete:'one-time-code'}:t==='tel'?{autoComplete:'tel'}:{})}/>}</label>)}
  {blocked&&<p role="status">No eligible option is available for this action right now, so it cannot be submitted.</p>}<Alert>{task.error}</Alert><Button type="submit" disabled={task.busy||blocked}>{task.busy?'Working…':'Confirm '+name.toLowerCase()}</Button></form></Modal>}</>
 }

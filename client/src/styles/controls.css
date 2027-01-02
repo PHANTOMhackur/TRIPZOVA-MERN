@@ -1,0 +1,91 @@
+/*
+  One look for every drop-down menu and date box. Loaded last.
+  Menus stay real <select> elements, so forms, keyboards and screen readers work as
+  usual. Browsers without "base-select" (Safari, Firefox) show the same box and open
+  their own list. The list floats above the page and never pushes other controls.
+*/
+:root{--control:52px;--chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23076d65' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+
+body :is(.tz,.tzdp) select:not(#_){
+  appearance:none;width:100%;height:var(--control);min-height:var(--control);margin:0;padding:0 42px 0 14px;
+  border:1px solid var(--stroke);border-radius:13px;background:#fff var(--chevron) right 13px center/18px no-repeat;
+  color:var(--navy);font-family:var(--tz-font,inherit);font-size:16px;font-weight:650;line-height:1.3;text-align:left;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:border-color .18s,box-shadow .18s,background-color .18s}
+body :is(.tz,.tzdp) select:not(#_):hover:not(:disabled){border-color:#94cfc6}
+body :is(.tz,.tzdp) select:not(#_):is(:focus-visible,:open){outline:none;border-color:var(--action);box-shadow:0 0 0 3px #39b9ad40}
+body :is(.tz,.tzdp) select:not(#_):focus-visible{outline:none;border-color:var(--action);box-shadow:0 0 0 3px #39b9ad59}
+body :is(.tz,.tzdp) select:not(#_):disabled{background-color:#f1f5f4;color:#5d6b77;cursor:not-allowed}
+@media(forced-colors:active){body :is(.tz,.tzdp) select:not(#_):focus-visible{outline:3px solid Highlight}}
+
+@supports(appearance:base-select){
+  body :is(.tz,.tzdp) select:not(#_),body :is(.tz,.tzdp) select:not(#_)::picker(select){appearance:base-select}
+  body :is(.tz,.tzdp) select:not(#_){display:flex;align-items:center;background-image:none;padding-right:13px;gap:8px}
+  body :is(.tz,.tzdp) select:not(#_)::picker-icon{content:"";flex:none;width:18px;height:18px;margin-left:auto;background:var(--chevron) center/contain no-repeat;transition:rotate .2s}
+  body :is(.tz,.tzdp) select:not(#_):open::picker-icon{rotate:180deg}
+  body :is(.tz,.tzdp) select:not(#_)::picker(select){
+    box-sizing:border-box;min-width:max(anchor-size(width),180px);max-width:min(420px,calc(100vw - 24px));max-height:min(336px,60dvh);margin-block:8px;padding:8px;
+    border:1px solid #d3e6e2;border-radius:18px;background:#fff;color:var(--navy);box-shadow:0 24px 50px -18px #1b484559,0 4px 14px #1b48451a;
+    overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b9d8d2 #0000}
+  :is(.tz,.tzdp) option{display:flex;align-items:center;gap:12px;min-height:46px;box-sizing:border-box;margin:2px 0;padding:9px 12px;border-radius:12px;
+    color:var(--navy);font-size:15px;font-weight:600;line-height:1.3;white-space:normal;cursor:pointer;transition:background-color .12s}
+  :is(.tz,.tzdp) option::checkmark{content:"";order:1;flex:none;width:20px;height:20px;margin-left:auto;border-radius:50%;
+    background:var(--action) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/14px no-repeat}
+  :is(.tz,.tzdp) option:not(:checked)::checkmark{visibility:visible;background:none;box-shadow:inset 0 0 0 1.5px #cfe0dc}
+  :is(.tz,.tzdp) option:is(:hover,:focus-visible):not(:disabled){outline:none;background:#eaf7f4}
+  :is(.tz,.tzdp) option:focus-visible{box-shadow:inset 0 0 0 2px #39b9ad}
+  :is(.tz,.tzdp) option:checked{background:#dff4ef;color:#065a53;font-weight:700}
+  :is(.tz,.tzdp) option[value=""]{color:var(--subtle);font-weight:500}
+  @media(prefers-reduced-motion:no-preference){
+    body :is(.tz,.tzdp) select:not(#_)::picker(select){opacity:0;transition:opacity .16s ease,overlay .16s allow-discrete,display .16s allow-discrete}
+    body :is(.tz,.tzdp) select:not(#_):open::picker(select){opacity:1}
+    @starting-style{body :is(.tz,.tzdp) select:not(#_):open::picker(select){opacity:0}}
+  }
+}
+
+/* Search bar: four boxes of one height. The menu fills its whole box, so a tap
+   anywhere opens it and the list lines up with the box. */
+body .tz .searchbar :is(.picker,.location-picker):not(#_){height:70px;min-height:70px;box-sizing:border-box}
+body .tz .searchbar>.picker:not(#_){position:relative;display:block;padding:0;border:0;background:none;box-shadow:none}
+body .tz .searchbar>.picker>svg{position:absolute;z-index:1;left:14px;top:25px;pointer-events:none}
+body .tz .searchbar>.picker>span{position:static;display:block;height:100%}
+body .tz .searchbar>.picker .picker-title{position:absolute;z-index:1;left:46px;top:12px;font-size:12px;font-weight:650;color:var(--muted);pointer-events:none}
+body .tz .searchbar>.picker select:not(#_):not(#_){height:70px;min-height:70px;padding:24px 13px 4px 46px}
+body .tz .searchbar>.primary{height:70px}
+
+/* Everywhere else: title above, one 52px box, aligned in rows. */
+body .tz .options .picker:not(#_){display:block;padding:0;border:0;background:none;box-shadow:none}
+body .tz .options .picker>span{display:grid;gap:8px}
+body .tz .options .picker-title,body .tz .options>label{font-size:14px;font-weight:700;color:var(--navy)}
+body .tz .options>label{display:grid;gap:8px;align-content:start}
+body .tz .options>*{margin:0}
+body .tz .options input:not([type=checkbox],[type=radio],.tzdp-native){height:var(--control);min-height:var(--control);margin:0;border:1px solid var(--stroke);border-radius:13px;background:#fff;font-weight:650}
+body .tz.dash :is(.tools,.oo-form,.oo-filter,.oo-decision,.oop-form,form) input:not([type=checkbox],[type=radio],[type=file],[type=range],.tzdp-native,.dash-search *){min-height:var(--control);border:1px solid var(--stroke);border-radius:13px;background:#fff}
+body .tz .tzdp-field{flex:1 1 190px}
+body .tz .ride-sort select:not(#_){width:auto;flex:1 1 200px;max-width:320px}
+
+/* Location suggestions: same card as the menus, and floating, so nothing below moves. */
+body .tz .location-menu{border-color:#d3e6e2;border-radius:18px;box-shadow:0 24px 50px -18px #1b484559,0 4px 14px #1b48451a;animation:none}
+body .tz .location-list{padding:8px}
+body .tz .location-option{align-items:center;min-height:50px;border-radius:12px}
+body .tz .location-option svg{margin:0}
+body .tz .location-option.active{background:#eaf7f4}
+body .tz .location-more{padding:0 8px 8px}
+body .tz .location-more button:not(#_){width:100%;min-height:46px;border:1px dashed #94cfc6;border-radius:12px;background:#f5fbfa;box-shadow:none;font-size:14px}
+body .tz .plan-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 20px;min-height:44px;margin-bottom:8px}
+body .tz .plan-line span{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--subtle)}
+body .tz .plan-line a{font-size:14px;font-weight:650;color:var(--action)}
+
+/* Buttons stay exactly where they are when pointed at or pressed. Colour and
+   shadow show the change instead. */
+body .tz.tz.tz :is(button,a.primary,.icon,.bubble,.ride-cta):not(.swap):is(:hover,:active):not(#_){transform:none}
+body .tz.tz .photos button:hover .line{transform:none}
+body .tz.tz .swap:is(:hover,:active):not(:disabled):not(#_){transform:translate(-50%,-50%)}
+@media(max-width:820px){body .tz.tz .swap:is(:hover,:active):not(:disabled):not(#_){transform:translateY(-50%) rotate(90deg)}}
+body .tz.tz :is(.box,.oo-rows .box,.compare-grid article,a.row):hover:not(#_){transform:none}
+body .tz.tz button:active:not(:disabled):not(.primary,.offer,.photos *){background-color:#ddf3ee}
+body .tz.dash .tools .tzdp-label{font-size:13px;font-weight:600;line-height:1.5}
+
+/* Swap button: always on the join between the two places. */
+@media(min-width:821px) and (max-width:1050px){body .tz .searchbar>.location-input:not(#_){grid-column:span 3}body .tz .searchbar>.primary:not(#_){grid-column:1/-1}}
+@media(min-width:681px) and (max-width:1050px){body .tz .searchbar>.swap:not(#_),body .tz.tz .searchbar>.swap:is(:hover,:active):not(:disabled):not(#_):not(#_){left:50%;right:auto;top:35px;transform:translate(-50%,-50%)}}
+@media(max-width:680px){body .tz .searchbar>.swap:not(#_){top:75px}}

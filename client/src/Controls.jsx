@@ -1,3 +1,4 @@
+import DateTimePicker from './customer/DateTimePicker'
 import {useState} from 'react'
 
 import {Alert,Card,Modal,useTask,useRead} from './customer/ui'
@@ -95,7 +96,7 @@ export function Decision({name,row,refresh}){
    })
  }}>
  <label>Decision<select required value={action} onChange={e=>select(e.target.value)}><option value="">Choose</option>{choices.map(x=><option key={x}>{x}</option>)}</select></label>
- {action==='block'&&<><label>Start<input required name="start" type="datetime-local"/></label><label>End<input required name="end" type="datetime-local"/></label></>}
+ {action==='block'&&<><DateTimePicker title="Start" name="start" past/><DateTimePicker title="End" name="end" past/></>}
  {action==='correct'&&<label>Corrected registration<input required name="registration"/></label>}
  {action==='rename'&&<label>Branch code<input name="branchCode" required/></label>}
  {action==='Modify permissions'&&<label>Comma-separated scopes<input required name="scopes" defaultValue={row.scopes.join(',')}/></label>}

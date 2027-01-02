@@ -1,3 +1,4 @@
+import DateTimePicker from './customer/DateTimePicker'
 import {useState} from 'react'
 import {Alert,Card,Loader,useRead,useTask} from './customer/ui'
 import {get,submit,label,money,when} from './customer/api'
@@ -150,8 +151,8 @@ function CommissionAgreements(){
           ?bpsNumber+' bps = '+(bpsNumber/100)+'% commission'+(bpsNumber<=500?' (at or below the 5% standard rate)':' (above standard; needs this approved agreement)')
           :'Enter 1–750 bps (100 bps = 1%, so 500 = 5% and the cap 750 = 7.5%).'}</p>
         <label>Agreement reference<input required name="agreementRef" minLength={3} maxLength={300}/></label>
-        <label>Effective from (optional; defaults to now)<input name="effectiveFrom" type="datetime-local"/></label>
-        <label>Expires at (optional)<input name="expiresAt" type="datetime-local"/></label>
+        <DateTimePicker title="Effective from (optional; defaults to now)" name="effectiveFrom" past required={false}/>
+        <DateTimePicker title="Expires at (optional)" name="expiresAt" required={false}/>
         <label>Reason<input required name="reason" maxLength={180}/></label>
         <button type="submit" className="primary" disabled={task.busy}>{task.busy?'Drafting…':'Create draft'}</button>
         <Alert>{task.error}</Alert>
@@ -267,7 +268,7 @@ function Settlements(){
         })
       }}>
         <label>Partner ID<input required name="partner" autoComplete="off"/></label>
-        <label>Week containing (optional; defaults to the current IST week)<input name="at" type="datetime-local"/></label>
+        <DateTimePicker title="Week containing (optional; defaults to the current IST week)" name="at" past required={false}/>
         <label>Reason<input required name="reason" maxLength={180}/></label>
         <button type="submit" className="primary" disabled={task.busy}>{task.busy?'Generating…':'Generate statement'}</button>
         <Alert>{task.error}</Alert>
