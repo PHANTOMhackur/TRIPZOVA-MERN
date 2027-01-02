@@ -90,3 +90,6 @@ body .tz.dash .tools .tzdp-label{font-size:13px;font-weight:600;line-height:1.5}
 @media(min-width:821px) and (max-width:1050px){body .tz .searchbar>.location-input:not(#_){grid-column:span 3}body .tz .searchbar>.primary:not(#_){grid-column:1/-1}}
 @media(min-width:681px) and (max-width:1050px){body .tz .searchbar>.swap:not(#_),body .tz.tz .searchbar>.swap:is(:hover,:active):not(:disabled):not(#_):not(#_){left:50%;right:auto;top:35px;transform:translate(-50%,-50%)}}
 @media(max-width:680px){body .tz .searchbar>.swap:not(#_){top:75px}}
+
+/* What is missing, right under the search bar. */
+.searchbar+.warning,.searchbar+.empty-state{margin-block:14px 6px}

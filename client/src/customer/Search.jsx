@@ -31,6 +31,7 @@ export function Countdown({expiresAt,children}){
   const secs=Math.max(0,Math.ceil((Date.parse(expiresAt)-now)/1000))
   return secs?<><p role="timer">Expires in {Math.floor(secs/60)}:{String(secs%60).padStart(2,'0')}</p>{children}</>:<p role="alert">Expired. <Link to="/vehicles">Search again</Link></p>
 }
+const NO_CARS='No cars are open for booking yet. Please check back soon.'
 function Planner({catalog,mode}){
   const {state}=useLocation(),{user}=useAuth()
   const nav=useNavigate(),places=catalog.data?.places||[],vehicles=catalog.data?.vehicles||[]
@@ -55,8 +56,19 @@ function Planner({catalog,mode}){
   const fromPlace=resolvePlace(f.fromPlace,f.from),toPlace=resolvePlace(f.toPlace,f.to)
   const setPlace=(field,placeField)=>place=>set(s=>({...s,[field]:place?placeKey(place):'',[placeField]:place||undefined}))
   const sameLocations=Boolean(fromPlace&&toPlace&&samePlace(fromPlace,toPlace))
+  const noCars=Boolean(catalog.data&&!choices.length)
+  const missing=noCars?NO_CARS:!catalog.data?catalog.error?'We could not load the cars. Press Retry below, then search again.':'Cars are still loading. Try again in a moment.':!fromPlace?'Choose where to pick you up.':!toPlace?'Choose where you want to go.':sameLocations?'Choose two different locations.':''
+  const [asked,ask]=useState(false),problem=sameLocations?'Choose two different locations.':asked?missing:''
+  // The button always answers: it says what is missing instead of staying grey.
+  function explain(e){
+    ask(Boolean(missing))
+    if(!missing)return
+    e.preventDefault()
+    if(catalog.data&&!noCars&&(!fromPlace||!toPlace))e.currentTarget.form.querySelectorAll('[role=combobox]')[fromPlace?1:0]?.focus()
+  }
   function search(e){
     e.preventDefault()
+    if(missing){ask(true);return}
     const x={from:f.from,to:f.to,fromPlace,toPlace,timing:f.timing,trip:f.trip,riders:f.riders||1,bags:f.bags??0,kind,key:f.key||choices[0]?.[0]}
     if(x.timing==='scheduled')x.pickupAt=new Date(f.pickupAt).toISOString()
     if(x.trip==='round_trip')x.returnAt=new Date(f.returnAt).toISOString()
@@ -78,8 +90,9 @@ function Planner({catalog,mode}){
         <LocationInput label="Drop-off" icon={MapPin} catalog={places} value={toPlace} onChange={setPlace('to','toPlace')} placeholder="Where to?" required/>
         <Picker title="When" icon={CalendarDays} value={f.timing} items={[...(noNow?[]:[['immediate','Now']]),['scheduled','Schedule']]} change={v=>{change('timing')(v);show(true)}}/>
         <Picker title="Passengers" icon={Users} value={f.riders||1} items={Array.from({length:16},(_,i)=>[i+1,(i+1)+' rider'+(i?'s':'')])} change={v=>change('riders')(Number(v))}/>
-        <Button type="submit" disabled={!choices.length||sameLocations||!fromPlace||!toPlace}><Glass size={18} aria-hidden="true"/>Find rides</Button>
+        <Button type="submit" onClick={explain}><Glass size={18} aria-hidden="true"/>Find rides</Button>
       </div>
+      {problem?<Alert>{problem}</Alert>:noCars&&<p role="status" className="empty-state">{NO_CARS}</p>}
       <div className="plan-line"><button type="button" className="text" aria-expanded={more} onClick={()=>show(!more)}>{more?'Fewer options':'Journey, luggage & vehicle options'} <ChevronRight size={15}/></button>
       {!fromPlace||!toPlace||sameLocations?<span>See route on Google Maps</span>:<a target="_blank" rel="noreferrer" href={mapsRoute(fromPlace,toPlace)}>See route on Google Maps <ArrowUpRight size={15} aria-hidden="true"/></a>}</div>
       <div className="options">
@@ -92,8 +105,7 @@ function Planner({catalog,mode}){
         <Picker title="Vehicle" items={choices} value={f.key||choices[0]?.[0]||''} change={change('key')}/></>}
       </div>
       <Stops {...{f,set,places}}/>
-      {catalog.error?<><Alert>We could not load bookable rides. Check your connection and try again.</Alert><button type="button" className="text" onClick={catalog.retry}>Retry</button></>:catalog.data&&!choices.length?<p role="status" className="empty-state">No bookable inventory is available right now.</p>:!catalog.data?<Loader label="Loading bookable rides"/>:null}
-      {sameLocations&&<Alert>Choose two different locations.</Alert>}
+      {catalog.error?<><Alert>We could not load bookable rides. Check your connection and try again.</Alert><button type="button" className="text" onClick={catalog.retry}>Retry</button></>:!catalog.data?<Loader label="Loading bookable rides"/>:null}
     </form>
     <section className="services" aria-labelledby="services-title"><h2 id="services-title">One place for every kind of trip</h2><div className="service-grid">{services.map(([Icon,name,text,to],i)=><Link key={name} to={to} className="service" style={{"--i":i}} onClick={()=>window.scrollTo({top:0,behavior:"smooth"})}><span className="service-icon"><Icon size={24} aria-hidden="true"/></span><b>{name}</b><span>{text}</span><ArrowUpRight className="service-go" size={20} aria-hidden="true"/></Link>)}</div></section>
     <section className="destinations"><div className="line"><div><h2>Popular destinations</h2><p>Plan your next outstation trip, anywhere in India.</p></div><Link to="/outstation">All trips →</Link></div>
