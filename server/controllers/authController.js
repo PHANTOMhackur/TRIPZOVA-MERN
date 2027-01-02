@@ -19,6 +19,8 @@ async function verifyPhone(token, expected, purpose) {
   // Provider boundary (A4): no MSG91 call unless test/live + key present.
   const outcome = await require('../services/providers').verifyOtpToken(clean);
   if (outcome.status==='disabled') fail(503,'OTP_UNAVAILABLE');
+  // Codes only: a refusal here is usually MSG91 settings, not the visitor.
+  if (!outcome.result.ok || outcome.result.data?.type !== 'success') console.warn('OTP_REFUSED',Number(outcome.result.data?.code)||0);
   if (!outcome.result.ok) invalid();
   const data = outcome.result.data;
   if (data.type !== 'success' || data.success === false || data.hasError) invalid();

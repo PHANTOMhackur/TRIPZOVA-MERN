@@ -106,6 +106,9 @@ test('A1/D2: vercel configs split production rewrite and carry security headers'
  assert.deepEqual(prod.headers,def.headers)
  const headers=Object.fromEntries(def.headers[0].headers.map(h=>[h.key,h.value]))
  assert.match(headers['Content-Security-Policy'],/frame-ancestors 'none'/)
+ // MSG91 sends no SMS code until its hCaptcha box loads and is ticked.
+ for(const d of ['script-src','connect-src','style-src','frame-src'])
+  assert.match(headers['Content-Security-Policy'],new RegExp(d+' [^;]*https://\\*\\.hcaptcha\\.com'))
  assert.equal(headers['X-Content-Type-Options'],'nosniff')
  // Origin only, never a path: Google checks it against the key's allowed sites.
  assert.equal(headers['Referrer-Policy'],'strict-origin')
