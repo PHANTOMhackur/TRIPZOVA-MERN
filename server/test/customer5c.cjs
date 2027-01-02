@@ -37,6 +37,16 @@ module.exports=async({page,origin,accounts,session,car,iso})=>{
     assert.equal(await field.inputValue(),value)
   }
   await go('/places')
+  // An open list must lie above the next card.
+  const place=page.getByRole('combobox',{name:'Location',exact:true})
+  await place.fill('Su');await page.locator('.location-option').nth(2).waitFor();await page.waitForTimeout(700)
+  assert.deepEqual(await page.evaluate(()=>{
+    const list=document.querySelector('.location-list').getBoundingClientRect()
+    return [...document.querySelectorAll('.location-option')].filter(o=>{
+      const b=o.getBoundingClientRect(),y=b.top+b.height/2
+      return y<Math.min(list.bottom,innerHeight)&&!o.contains(document.elementFromPoint(b.left+b.width/2,y))
+    }).map(o=>o.textContent)
+  }),[],'place list is covered')
   await page.waitForLoadState('networkidle')
   await choose('Location','Surat')
   await button('Save location').click()

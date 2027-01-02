@@ -66,6 +66,9 @@ body .tz .ride-sort select:not(#_){width:auto;flex:1 1 200px;max-width:320px}
 
 /* Location suggestions: same card as the menus, and floating, so nothing below moves. */
 body .tz .location-menu{border-color:#d3e6e2;border-radius:18px;box-shadow:0 24px 50px -18px #1b484559,0 4px 14px #1b48451a;animation:none}
+/* The card with an open list comes to the front, so the next card cannot cover it. */
+body .tz :is(.box,.panel,.auth,.options,.ride-option,.row):has(.location-menu):not(#_){position:relative;z-index:6}
+body .tz .panel:has(.location-menu) .swap:not(:focus){visibility:hidden}
 body .tz .location-list{padding:8px}
 body .tz .location-option{align-items:center;min-height:50px;border-radius:12px}
 body .tz .location-option svg{margin:0}
