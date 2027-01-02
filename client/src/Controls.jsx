@@ -124,18 +124,19 @@ function ContactChange(){
 // Free sign-ups start with an unverified number. Verifying it unlocks mobile
 // sign-in, booking SMS and becoming a driver.
 function VerifyPhone(){
- const {user,refreshAuth}=useAuth(),task=useTask(),[sent,set]=useState(''),[open,show]=useState(false)
+ const {user,refreshAuth}=useAuth(),task=useTask(),[sent,set]=useState(''),[open,show]=useState(false),[round,again]=useState(0)
  if(user.phoneVerified!==false||!otpReady)return null
  return <details onToggle={e=>show(e.currentTarget.open)}><summary>Verify your mobile number</summary><form onSubmit={e=>{
    e.preventDefault()
    const f=Object.fromEntries(new FormData(e.currentTarget)),phone='91'+f.phone.replace(/^\+?91(?=\d{10}$)/,'')
    task.run(async()=>{
      if(!sent){await otp('sendOtp',phone);set(phone);return}
-     await submit('/auth/verify-phone',{phone:sent,msg91AccessToken:otpToken(await otp('verifyOtp',f.code))})
+     const msg91AccessToken=otpToken(await otp('verifyOtp',f.code))
+     try{await submit('/auth/verify-phone',{phone:sent,msg91AccessToken})}catch(error){set('');again(round+1);throw error}
      await refreshAuth()
    })
  }}>
- <label>Mobile number<input required name="phone" type="tel" readOnly={Boolean(sent)} defaultValue={user.contactPhone} pattern="([+]?91)?[6-9][0-9]{9}"/></label>{open&&<OtpCheck hidden={Boolean(sent)}/>}
+ <label>Mobile number<input required name="phone" type="tel" readOnly={Boolean(sent)} defaultValue={user.contactPhone} pattern="([+]?91)?[6-9][0-9]{9}"/></label>{open&&<OtpCheck key={round} hidden={Boolean(sent)}/>}
  {sent&&<label>Verification code<input required name="code" autoComplete="one-time-code" inputMode="numeric"/></label>}
  <button type="submit" disabled={task.busy}>{sent?'Verify number':'Send code'}</button><Alert>{task.error}</Alert></form></details>
 }

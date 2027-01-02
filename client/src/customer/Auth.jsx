@@ -20,7 +20,8 @@ export default function Auth({mode}){
   if(mode==='google-success')return checkingSession?<main className="wrap"><h1 className="visually-hidden">Signing you in</h1><Loader label="Signing you in"/></main>:<Navigate replace to={user?go(user):'/login'}/>
   function send(e){
     e.preventDefault()
-    const fields=Object.fromEntries(new FormData(e.currentTarget))
+    // hCaptcha puts its own hidden answers in the form; the server refuses extra fields.
+    const fields=Object.fromEntries([...new FormData(e.currentTarget)].filter(([k])=>!k.endsWith('-response')))
     task.run(async()=>{
       let path=mode
       if(free){
@@ -38,7 +39,13 @@ export default function Auth({mode}){
         if(google)path='google/complete'
         if(signup)fields.role=partner?'partner':'customer'
       }
-      const data=await submit('/auth/'+path,fields)
+      let data
+      try{data=await submit('/auth/'+path,fields)}catch(error){
+        // The code is spent now, so start again with a fresh one.
+        if(sms){setSent(false);notify('');again(round+1)}
+        if(path==='phone-login'&&error.response?.status===401)throw Error('otp-login')
+        throw error
+      }
       if(forgot){notify(data.message);return}
       if(reset){nav('/login');return}
       accept(data.user);nav(go(data.user),{replace:true})
