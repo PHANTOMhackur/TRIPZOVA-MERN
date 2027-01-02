@@ -26,6 +26,7 @@ Chauffeur-driven vehicle marketplace for India (not self-drive). Roles: customer
 - Partner documents: `server/services/documents.js` (Amazon S3 + GuardDuty; no clean verdict means nothing is stored). Car photos: `server/services/vehiclePhotos.js` (Cloudinary, staff approve). Pictures are always re-encoded by `services/images.js`. All off until the owner sets the keys and allow switches.
 - SMS codes: `client/src/customer/otp.jsx`. MSG91 needs its hCaptcha box loaded and ticked first, so keep `hcaptcha.com` in the CSP (both vercel files and `index.html`). Its tracker `pass.hostnsoft.com` stays blocked on purpose.
 - Single admin: `TRIPZOVA_SINGLE_ADMIN=yes` lets one admin approve their own price rules and launch invites (owner choice, 2027-01-02). Commission agreements still need a second reviewer. While uploads are off, papers are checked in person: admin Approvals, "Check original papers". Partners bring old-site cars over from Fleet.
+- Live pages: `client/src/live.js` asks `GET /api/v2/pulse` (`server/v2/pulse.js`, counts and times only, not audited) every 5 s; pass area names as the third argument of `useRead` to reload a list when it changes. Signed-in Contact forms become `HelpCase` reports; guests become `ContactMessage`, shown in admin Messages.
 - Requests are counted per visitor by the first `x-forwarded-for` address, because all visitors arrive through one proxy (`server/app.js`).
 - Never commit `.env`. Never point local tools at production MongoDB; the one exception is the read-only `server/scripts/backup-database.js`, run by the owner.
 

@@ -4,22 +4,30 @@ import {Banknote,Bell,CalendarDays,CarFront,Eye,EyeOff,Heart,HelpCircle,LifeBuoy
 import Logo, {LogoMark} from '../components/Logo.jsx'
 export {Logo, LogoMark}
 import {get,message,money,label} from './api'
+import {useStamp} from '../live'
 import {useAuth} from '../context/AuthContext'
 export function Alert({children}){return children?<p role="alert" aria-live="assertive" className="warning">{children}</p>:null}
 export const Loader=({label='Loading'})=><div role="status" aria-live="polite" aria-busy="true" className="skeleton"><span className="skeleton-label">{label}…</span><span className="skeleton-bar" aria-hidden="true"/><span className="skeleton-bar short" aria-hidden="true"/></div>
-export function useRead(path,ms=0){
-  const [state,set]=useState({}),[tick,reload]=useState(0)
+// `live` names the areas (see live.js) whose changes reload this data at once.
+export function useRead(path,ms=0,live=null){
+  const [state,set]=useState({}),[tick,reload]=useState(0),stamp=useStamp(path?live:null),asked=useRef(0)
   useEffect(()=>{
     if(!path)return
-    let live=true,timer
+    let live=true,timer,quiet=asked.current===tick
+    asked.current=tick
     async function load(){
       try{const data=await get(path);if(live)set({path,data})}
-      catch(e){if(live)set({path,error:message(e)})}
+      catch(e){
+        // A missed background check keeps what is on screen; the next one tries again.
+        const code=e.response?.status,passing=!code||code===429||code>=500
+        if(live)set(old=>quiet&&passing&&old.path===path&&old.data?old:{path,error:message(e)})
+      }
+      quiet=true
       if(live&&ms)timer=setTimeout(load,ms)
     }
     load()
     return()=>{live=false;clearTimeout(timer)}
-  },[path,tick,ms])
+  },[path,tick,ms,stamp])
   const current=state.path===path?state:{}
   return {...current,loading:Boolean(path)&&!current.data&&!current.error,retry:()=>reload(n=>n+1)}
 }

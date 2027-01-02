@@ -78,7 +78,7 @@ const withCategories=(list,current)=>!list?.length?specs:{...specs,categoryKey:[
  ...(current&&!list.some(c=>c.key===current)?[{id:current,name:current}]:[])]}
 function Detail({id,d,partner,refresh}){
  const [conflict,setConflict]=useState(null)
- const {data:b,retry,error}=useRead('/bookings/'+id,7000)
+ const {data:b,retry,error}=useRead('/bookings/'+id,7000,['bookings'])
  if(!b)return error?<Card><Alert>{error}</Alert><button type="button" onClick={retry}>Retry</button></Card>:<Loader/>
  if(!partner&&b.state==='completed')return <Card><h2>Completed assignment</h2>{b.bookingNumber} / {when(b.completedAt)}</Card>
  const j=b.quote.journey,s=b.state
@@ -166,6 +166,7 @@ function DriverActivity(){
  <tbody>{data.months.map(m=><tr key={m.month}><th scope="row">{m.month}</th><td>{m.assignments}</td><td>{m.completed}</td></tr>)}</tbody>
  </table></div></Card>
 }
+const NEWS={partner:{bookings:{text:'New booking request',to:'/partner/bookings'}},driver:{bookings:{text:'New trip offer',to:'/driver/bookings'}}}
 export default function Operations(){
  const {pathname}=useLocation(),{user,checkingSession,logout}=useAuth()
  const partner=pathname.startsWith('/partner'),root=partner?'/partner/':'/driver/'
@@ -175,8 +176,8 @@ export default function Operations(){
  const tabs=['overview','bookings',...(partner?['vehicles','drivers','calendar','earnings','analytics','settlements']:['shifts','declared','activity']),'notifications','history','profile']
  const tabLabel=t=>({bookings:partner?'Bookings':'Trips',vehicles:'Fleet',calendar:'Dispatch',shifts:'Shift',drivers:'Drivers',earnings:'Earnings',settlements:'Settlements',declared:'Declared work'}[t]||label(t))
  const allowed=user&&(partner?user.role==='partner':['driver','customer','traveller'].includes(user.role))
- const {data:d,error,retry}=useRead(allowed?'/operations':null,20000)
- const notices=useRead(allowed&&page==='notifications'?'/notifications?limit=50':null,20000)
+ const {data:d,error,retry}=useRead(allowed?'/operations':null,20000,['bookings','reviews','fleet'])
+ const notices=useRead(allowed&&page==='notifications'?'/notifications?limit=50':null,20000,['notices'])
  const task=useTask()
  useEffect(()=>{document.body.classList.add('tripzova-page-ready');document.body.removeAttribute('aria-busy');document.title='Tripzova | '+(partner?'Partner':'Driver');window.scrollTo({top:0,behavior:'instant'})},[pathname])
  if(checkingSession)return <div className="tz ops dash-loading"><main className="wrap"><Loader/></main></div>
@@ -258,7 +259,7 @@ export default function Operations(){
   userLabel={[user.firstName,user.lastName].filter(Boolean).join(' ')||user.email} userSub={user.email}
   groups={groups} activeKey={page||'overview'}
   bottomKeys={partner?['overview','bookings','vehicles','earnings']:['overview','bookings','shifts','activity']}
-  onSignOut={()=>task.run(logout)} signOutDisabled={task.busy}
+  news={allowed?partner?NEWS.partner:NEWS.driver:null} onSignOut={()=>task.run(logout)} signOutDisabled={task.busy}
   headerExtra={<button type="button" className="dash-refresh" aria-label="Refresh records" onClick={retry}><RefreshCw size={18} aria-hidden="true"/></button>}>
  <div className="stack" key={pathname}><h1>{tabLabel(page||'overview')}</h1><Alert>{offline?'Offline. Records may be stale.':task.error}</Alert>{content()}
  {!partner&&<small>If anyone is in immediate danger, call 112 (local emergency services) now. Safety reports are not monitored emergency dispatch and there is no live SOS dispatch.</small>}</div><Help/></DashboardShell></>

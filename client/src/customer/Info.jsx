@@ -2,6 +2,7 @@ import {Link,useLocation} from 'react-router-dom'
 import {useState} from 'react'
 import {Alert,Button,Field,Workspace,Card,useTask} from './ui'
 import {useAuth} from '../context/AuthContext'
+import {ReportForm} from '../Help'
 import axios from 'axios'
 const pages={
   '/how-it-works':['How Tripzova works','Choose pickup and drop-off locations, set your travel time and compare offers. Review the itemised fare and hold a vehicle before you submit. A request is not confirmed until My trips says Confirmed.','/','Find rides'],
@@ -16,7 +17,10 @@ const pages={
 function Contact(){
   const {user}=useAuth(),task=useTask(),[sent,set]=useState(false)
   const reference=new URLSearchParams(location.search).get('trip')
-  return <Workspace title="Contact support"><Card>{sent?<p role="status">Your message was saved. This is an enquiry, not a tracked case.</p>:<form onSubmit={e=>{
+  // A signed-in person gets a tracked report, so the answer comes back here.
+  if(user&&user.role!=='admin')return <Workspace title="Contact support"><Card>{sent?<><p role="status">Report saved. Our answer will appear {user.role==='customer'||user.role==='traveller'?'under Support history':'in the chat button, under Support cases'}.</p>{['customer','traveller'].includes(user.role)&&<Link className="primary" to="/cases">Open support history</Link>}</>
+    :<><p>For questions and complaints. This form is not monitored for emergencies. If anyone is in immediate danger, call 112 (local emergency services) now.</p><ReportForm trip={reference||''} done={()=>set(true)}/></>}</Card></Workspace>
+  return <Workspace title="Contact support"><Card>{sent?<p role="status">Your message was sent to our team. We answer by email.</p>:<form onSubmit={e=>{
     e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget))
     task.run(async()=>{await axios.post('/api/contact',body,{timeout:15000});set(true)})
   }}><p>For questions and complaints. Private safety reporting and tracked cases are not available here, and this form is not monitored for emergencies. If anyone is in immediate danger, call 112 (local emergency services) now.</p>

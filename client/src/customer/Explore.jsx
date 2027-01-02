@@ -118,8 +118,8 @@ function Shared(){
  return <Workspace title="Shared trip"><Card>{data===null?<Loader label="Loading shared trip"/>:data&&Date.parse(data.expiresAt)>Date.now()?<><h2>{label(data.state)}</h2><p>Scheduled pickup: {when(data.pickupAt)}</p><small>Status only. No live location. Access expires {when(data.expiresAt)}.</small></>:<Alert>Sharing unavailable. The link may have expired or been revoked.</Alert>}</Card></Workspace>
 }
 function Cases(){
- const [page,set]=useState(1),read=useRead('/help/cases?page='+page)
- return <Workspace title="Support history"><Load read={read}>{d=><>{!d.rows.length&&<Card><p role="status" className="empty-state">No reports yet. Open support to create one.</p></Card>}{d.rows.map(item=><Ticket key={item._id+item.version} item={item} refresh={read.retry}/>)}<Pages {...{page,set,more:d.more}}/></>}</Load></Workspace>
+ const [page,set]=useState(1),read=useRead('/help/cases?page='+page,0,['cases'])
+ return <Workspace title="Support history"><Load read={read}>{d=><>{!d.rows.length&&<Card><p role="status" className="empty-state">No reports yet. Open support to create one.</p></Card>}{d.rows.map(item=><Ticket key={item._id} item={item} refresh={read.retry}/>)}<Pages {...{page,set,more:d.more}}/></>}</Load></Workspace>
 }
 export default function Explore(){
  const {pathname}=useLocation(),{id}=useParams()

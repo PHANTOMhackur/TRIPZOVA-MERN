@@ -150,3 +150,10 @@ test('customers see only their own trips; late cancellation has a capped fee and
   await ok('POST', `/bookings/${id}/cancel`, {reason: 'Plans changed'});
   assert.ok((await ok('GET', '/payments/bookings/' + id)).attempts[0].refundApproved);
 });
+
+test('report form lists the reporter\'s own trips', async () => {
+  const {ok, as} = await browser();
+  await as('customer');
+  const {rows} = await ok('GET', '/help/trips');
+  assert.ok(rows.length && rows.every(r => r.id && r.number && Date.parse(r.pickupAt)));
+});

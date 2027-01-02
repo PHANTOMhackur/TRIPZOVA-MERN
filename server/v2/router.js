@@ -42,6 +42,7 @@ router.use(require('./paymentRoutes'));
 router.use(['/refunds','/payouts'],(req,res)=>res.status(503).json({code:'ONLINE_PAYMENTS_DISABLED'}));
 router.use(require('./contactChange'));
 router.use(require('./push').router);
+router.use(require('./pulse'));
 router.use(require('./names'));
 router.use(require('./governance').router);
 router.use(require('./evidence'));

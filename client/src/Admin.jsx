@@ -8,7 +8,7 @@ import {Security,Settings} from './Controls'
 import AdminRecords,{adminTitle} from './AdminRecords'
 import OwnerOpsAdmin,{OWNER_OPS_AREAS} from './OwnerOpsAdmin'
 import DashboardShell from './dashboard/DashboardShell'
-import {Activity,BadgeCheck,BarChart3,Bell,BookOpen,Building2,CalendarDays,CarFront,ClipboardList,Copy,EyeOff,FileText,Gavel,HandCoins,HeartPulse,Image as ImageIcon,History,KeyRound,LayoutGrid,LifeBuoy,ListChecks,Lock,MessageSquare,Receipt,Scale,ScrollText,Settings as SettingsIcon,ShieldAlert,Ticket as TicketIcon,Undo2,Users,Wallet} from 'lucide-react'
+import {Activity,BadgeCheck,BarChart3,Bell,BookOpen,Building2,CalendarDays,CarFront,ClipboardList,Copy,EyeOff,FileText,Gavel,HandCoins,HeartPulse,Image as ImageIcon,History,KeyRound,LayoutGrid,LifeBuoy,ListChecks,Mail,Lock,MessageSquare,Receipt,Scale,ScrollText,Settings as SettingsIcon,ShieldAlert,Ticket as TicketIcon,Undo2,Users,Wallet} from 'lucide-react'
 import './admin.css'
 
 const roles=['customer','partner','driver']
@@ -83,18 +83,19 @@ function PhotoReview(){
 }
 // Daily work first. Rarely needed technical pages stay folded under Advanced.
 const ADMIN_GROUPS=[
- ['Daily work',['overview','bookings','approvals','fleet','drivers','accounts','photos','support','safety']],
+ ['Daily work',['overview','bookings','approvals','fleet','drivers','accounts','photos','support','enquiries','safety']],
  ['Money',['settlements','ledger','cancellation-reviews','commission-agreements','refund-reversal','reconcile']],
  ['Setup',['settings','launch-invites','branches','menu','staff','privacy']],
  ['Advanced',['schedule','assignments','events','members','documents','duplicates','notices','jobs','health','launch-metrics','audit','denials']],
 ]
-const ADMIN_ICONS={overview:LayoutGrid,accounts:Users,approvals:BadgeCheck,drivers:KeyRound,fleet:CarFront,photos:ImageIcon,schedule:CalendarDays,bookings:BookOpen,events:Activity,assignments:ListChecks,ledger:Wallet,support:LifeBuoy,safety:ShieldAlert,menu:MessageSquare,jobs:Bell,audit:ScrollText,denials:Lock,privacy:EyeOff,staff:Users,settings:SettingsIcon,branches:Building2,members:Users,notices:Bell,documents:FileText,duplicates:Copy,health:HeartPulse,reconcile:Scale,'commission-agreements':Receipt,settlements:HandCoins,'refund-reversal':Undo2,'cancellation-reviews':Gavel,'launch-invites':TicketIcon,'launch-metrics':BarChart3}
+const NEWS={bookings:{text:'New booking request',to:'/admin/bookings?state=requested'},support:{text:'New support report',to:'/admin/support'},enquiries:{text:'New contact message',to:'/admin/enquiries?state=new'},safety:{text:'New safety report',to:'/admin/safety'},approvals:{text:'New papers to check',to:'/admin/approvals'},fleet:{text:'A car is waiting for approval',to:'/admin/fleet?state=pending'},drivers:{text:'A driver is waiting for approval',to:'/admin/drivers?state=pending'},accounts:{text:'A new partner is waiting',to:'/admin/accounts'}}
+const ADMIN_ICONS={overview:LayoutGrid,accounts:Users,approvals:BadgeCheck,drivers:KeyRound,fleet:CarFront,photos:ImageIcon,schedule:CalendarDays,bookings:BookOpen,events:Activity,assignments:ListChecks,ledger:Wallet,support:LifeBuoy,enquiries:Mail,safety:ShieldAlert,menu:MessageSquare,jobs:Bell,audit:ScrollText,denials:Lock,privacy:EyeOff,staff:Users,settings:SettingsIcon,branches:Building2,members:Users,notices:Bell,documents:FileText,duplicates:Copy,health:HeartPulse,reconcile:Scale,'commission-agreements':Receipt,settlements:HandCoins,'refund-reversal':Undo2,'cancellation-reviews':Gavel,'launch-invites':TicketIcon,'launch-metrics':BarChart3}
 export default function Admin(){
  const {user,logout}=useAuth(),{pathname,search}=useLocation(),path=pathname.split('/')[2]?.replace('.html','')
  const {data,error}=useRead('/control/me')
  const scopes=data?.scopes||[]
- const areas={accounts:'access',privacy:'access',denials:'access',staff:'access',audit:'access',ledger:'finance',reconcile:'finance',menu:'content',photos:'content',support:'support',safety:'safety',settings:'settings',...Object.fromEntries(Object.entries(OWNER_OPS_AREAS).map(([n,a])=>[n,a.scope]))}
- const names=['overview','accounts','approvals','drivers','fleet','photos','schedule','bookings','events','assignments','ledger','support','safety','menu','jobs','audit','denials','privacy','staff','settings','branches','members','notices','documents','duplicates','health','reconcile',...Object.keys(OWNER_OPS_AREAS)].filter(n=>scopes.includes(areas[n]||'operations')&&(n!=='overview'||scopes.includes('finance')))
+ const areas={accounts:'access',privacy:'access',denials:'access',staff:'access',audit:'access',ledger:'finance',reconcile:'finance',menu:'content',photos:'content',support:'support',enquiries:'support',safety:'safety',settings:'settings',...Object.fromEntries(Object.entries(OWNER_OPS_AREAS).map(([n,a])=>[n,a.scope]))}
+ const names=['overview','accounts','approvals','drivers','fleet','photos','schedule','bookings','events','assignments','ledger','support','enquiries','safety','menu','jobs','audit','denials','privacy','staff','settings','branches','members','notices','documents','duplicates','health','reconcile',...Object.keys(OWNER_OPS_AREAS)].filter(n=>scopes.includes(areas[n]||'operations')&&(n!=='overview'||scopes.includes('finance')))
  const name=names.includes(path)?path:({users:'accounts',partners:'accounts',vehicles:'fleet',payments:'ledger',notifications:'jobs','partner-requests':'approvals','partner-earnings':'ledger'})[path]||'overview'
  const current=names.includes(name)?name:names[0]
  const titleOf=n=>adminTitle(n,OWNER_OPS_AREAS[n]?.title)
@@ -105,6 +106,6 @@ export default function Admin(){
  return <DashboardShell variant="control" roleLabel="Admin" title={current?titleOf(current):'Admin'}
   userLabel={[user?.firstName,user?.lastName].filter(Boolean).join(' ')||user?.email||'Admin'} userSub={user?.email||''}
   groups={groups} activeKey={current} bottomKeys={['overview','bookings','approvals','fleet'].filter(k=>names.includes(k))}
-  onSignOut={logout}>
+  news={NEWS} onSignOut={logout}>
  {(error||data&&data.codeRequired!==false)&&<><Verification/><Security/></>}<Alert>{error}</Alert>{error&&!data?<Card><Alert>{error}</Alert><p>Staff permissions could not be loaded. Verify your staff code above, then reload.</p></Card>:names.length?(OWNER_OPS_AREAS[current]?<OwnerOpsAdmin key={current} name={current}/>:current==='photos'?<PhotoReview/>:<AdminRecords key={current+search} name={current}>{current==='settings'?({data,retry})=><Settings key={data.revision} data={data} retry={retry}/>:current==='menu'?({data,retry})=><Editor key={data.revision} data={data} retry={retry}/>:null}</AdminRecords>):data?<Alert>No active staff permissions.</Alert>:<Loader/>}</DashboardShell>
 }

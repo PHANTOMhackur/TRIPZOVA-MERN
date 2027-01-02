@@ -3,9 +3,8 @@ import {Attachments} from './Controls'
 import {MessageCircle} from 'lucide-react'
 import {Link,useLocation} from 'react-router-dom'
 import {useAuth} from './context/AuthContext'
-import {Modal,Alert,Loader,Card,Field,useTask,useRead} from './customer/ui'
-import {submit,when} from './customer/api'
-import axios from 'axios'
+import {Modal,Alert,Loader,Card,useTask,useRead} from './customer/ui'
+import {label,shortRef,submit,submitKey,when} from './customer/api'
 import './admin.css'
 
 export function Conversation({menu,role,contact}){
@@ -20,56 +19,70 @@ export function Conversation({menu,role,contact}){
  {menu.escalate&&(contact||role)&&<button type="button" className="primary" disabled={!contact} onClick={()=>contact(path.map(n=>n.question).join(' / '))}>Contact support</button>}
  </div>
 }
+const STATUS={open:'Waiting for an answer',acknowledged:'Seen by support',escalated:'With a senior person',resolved:'Closed'}
 export function Ticket({names={},item,staff=false,refresh}){
- const task=useTask()
- return <Card><h3>{item.category} · {item.status}</h3>
- <small>{item._id} {item.booking&&' · Booking '+item.booking}</small>
- <Attachments type="case" target={item._id} staff={staff}/>
- {staff&&item.targetAt&&<p>Response target: {when(item.targetAt)}</p>}{staff&&!item.targetAt&&<p><small>No response target is configured; no SLA is claimed for this case.</small></p>}
- {staff&&<p>Reporter {names[item.owner]||item.owner} · Agent {item.agent||'Unassigned'}</p>}
+ const task=useTask(),[more,show]=useState(false)
+ const who=e=>staff?names[e.actor]||(String(e.actor)===String(item.owner)?'Customer':'Support'):e.from==='support'?'TRIPZOVA support':'You'
+ return <Card><div className="item-head case-head"><div><h3>{label(item.category||'Report')}</h3><p>{[staff&&'From '+(names[item.owner]||'a user'),item.booking&&(names[item.booking]?'Trip '+shortRef(names[item.booking]):'About a trip')].filter(Boolean).join(' · ')}</p></div>
+ <div className="item-chip">{staff&&item.priority!=='normal'&&<span className="state-chip" data-s="pending">{label(item.priority||'normal')}</span>}<span className="state-chip" data-s={item.status==='open'?'pending':item.status}>{STATUS[item.status]||label(item.status)}</span></div></div>
+ {staff&&item.targetAt&&<p>Answer by {when(item.targetAt)}</p>}
  {item.eventsMore&&<p><small>Showing the latest {item.events.length} of {item.eventsTotal} messages.</small></p>}
- {!item.events?.length&&<p role="status">No messages on this case yet.</p>}{item.events.map((e,i)=><p key={i}><small>{when(e.at)} · {e.status} {e.internal?' · Internal note':''}</small><br/>{e.message}</p>)}
+ {!item.events?.length&&<p role="status">No messages on this case yet.</p>}
+ <ol className="talk">{item.events.map((e,i)=><li key={i} data-own={staff?String(e.actor)!==String(item.owner)||undefined:e.from!=='support'||undefined}><small>{who(e)} · {when(e.at)}{e.internal?' · Only staff see this':''}</small><p>{e.message}</p></li>)}</ol>
  <form onSubmit={e=>{
    e.preventDefault()
    const form=e.currentTarget,values=Object.fromEntries(new FormData(form))
    task.run(async()=>{
-    await submit((staff?'/control':'/help')+'/cases/'+item._id,{...values,internal:values.internal==='on',version:item.version})
-    form.reset();refresh()
+    await submit((staff?'/control':'/help')+'/cases/'+item._id,{...values,...(staff&&{status:values.status||item.status,priority:values.priority||item.priority}),internal:values.internal==='on',version:item.version})
+    form.elements.message.value='';if(form.elements.internal)form.elements.internal.checked=false
+    refresh()
    })
  }}>
- {staff&&<><label>Assign to staff user ID (blank for me)<input name="assignTo" autoComplete="off"/></label><label>Status<select name="status" defaultValue={item.status}>{['open','acknowledged','escalated','resolved'].map(x=><option key={x}>{x}</option>)}</select></label>
- <label>Priority<select name="priority" defaultValue={item.priority}>{['normal','high','urgent'].map(x=><option key={x}>{x}</option>)}</select></label>
- <label><input name="internal" type="checkbox"/> Internal note only</label></>}
- <label>Message<textarea required name="message" rows={4} maxLength={2000}/></label><button type="submit" disabled={task.busy}>{staff?'Save case update':item.status==='resolved'?'Reply and reopen':'Reply'}</button><Alert>{task.error}</Alert>
- </form></Card>
+ <label>{staff?'Your answer':'Message'}<textarea required name="message" rows={3} maxLength={2000}/></label>
+ {staff&&<><div className="case-set"><label>Status<select key={item.status} name="status" defaultValue={item.status==='open'?'acknowledged':item.status}>{Object.entries(STATUS).map(([x,text])=><option key={x} value={x}>{text}</option>)}</select></label>
+ <label>Priority<select key={item.priority} name="priority" defaultValue={item.priority}>{['normal','high','urgent'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label></div>
+ <label><input name="internal" type="checkbox"/> Only staff can see this message</label>
+ <button type="button" className="text" aria-expanded={more} onClick={()=>show(!more)}>{more?'Fewer options':'More options'}</button>
+ {more&&<label>Give this to another staff member (account ID)<input name="assignTo" autoComplete="off"/></label>}</>}
+ <button type="submit" className={staff?'primary':undefined} disabled={task.busy}>{staff?'Send answer':item.status==='resolved'?'Reply and reopen':'Reply'}</button><Alert>{task.error}</Alert>
+ </form>
+ <Attachments type="case" target={item._id} staff={staff}/></Card>
 }
-function Inbox({context,safety}){
- const [page,set]=useState(1),[status,setStatus]=useState('')
- const {data,error,retry}=useRead('/help/cases?page='+page+(status?'&status='+status:'')),task=useTask()
+// One form for every signed-in report: the chat panel and the contact page.
+const TOPICS=['Question','Complaint','Payment','Lost item','No-show','Dispute','Other']
+export function ReportForm({context='',safety=false,trip='',done}){
+ const task=useTask(),trips=useRead('/help/trips'),[topic,pick]=useState('')
  const [attempt]=useState(()=>crypto.randomUUID())
- const [sent,done]=useState(false)
- return <><Alert>Reports here are not monitored emergency dispatch and may not be read immediately. If anyone is in immediate danger, call 112 (local emergency services) now.</Alert>
- {!sent?<form onSubmit={e=>{
+ const needed=safety||['No-show','Dispute'].includes(topic),rows=trips.data?.rows||[]
+ return <form onSubmit={e=>{
    e.preventDefault()
    const values=Object.fromEntries(new FormData(e.currentTarget))
    task.run(async()=>{
     // Stable key for this form instance: a retry or double submit replays
     // the original case instead of opening a duplicate.
-    await axios.post('/api/v2/help/cases',{...values,kind:safety?'safety':'support',message:[context,values.message].filter(Boolean).join('\n')},
-      {withCredentials:true,headers:{'Idempotency-Key':attempt}})
-    done(true);retry();set(1)
+    await submitKey('/help/cases',{...values,kind:safety?'safety':'support',message:[context,values.message].filter(Boolean).join('\n')},attempt)
+    done()
    })
  }}>
- <Field title="Category" name="category" list="case-types" maxLength={100}/><datalist id="case-types"><option>Complaint</option><option>Dispute</option><option>No-show</option></datalist>
- <Field title={safety?'Booking ID':'Booking ID (optional)'} required={safety} name="booking"/>
- <p>{context}</p><label>Details<textarea required name="message" maxLength={2000-context.length-1}/></label>
+ {safety?<input type="hidden" name="category" value="Safety"/>:<label>Category<select required name="category" value={topic} onChange={e=>pick(e.target.value)}><option value="">Choose</option>{TOPICS.map(t=><option key={t}>{t}</option>)}</select></label>}
+ <label>{needed?'Which trip?':'Which trip? (optional)'}<select key={rows.length} required={needed} name="booking" defaultValue={rows.find(r=>r.number===trip)?.id||''}><option value="">{needed?'Choose a trip':'Not about a trip'}</option>{rows.map(r=><option key={r.id} value={r.id}>{when(r.pickupAt)+' · '+shortRef(r.number)}</option>)}</select></label>
+ {needed&&trips.data&&!rows.length&&<p role="status">You have no trips yet, so this report cannot be sent for a trip.{!safety&&' Choose another category.'}</p>}
+ {context&&<p>{context}</p>}<label>Details<textarea required name="message" rows={4} maxLength={2000-context.length-1}/></label>
  <button type="submit" className="primary" disabled={task.busy}>Submit report</button><Alert>{task.error}</Alert>
- </form>:<p role="status">Report saved. It is not monitored emergency dispatch and may not be read immediately; if anyone is in immediate danger, call 112 (local emergency services) now.</p>}
+ </form>
+}
+function Inbox({context,safety}){
+ const [page,set]=useState(1),[status,setStatus]=useState('')
+ const {data,error,retry}=useRead('/help/cases?page='+page+(status?'&status='+status:''),0,['cases'])
+ const [sent,done]=useState(false)
+ return <><Alert>Reports here are not monitored emergency dispatch and may not be read immediately. If anyone is in immediate danger, call 112 (local emergency services) now.</Alert>
+ {!sent?<ReportForm context={context} safety={safety} done={()=>{done(true);retry();set(1)}}/>
+ :<p role="status">Report saved. Our answer will appear below. It is not monitored emergency dispatch and may not be read immediately; if anyone is in immediate danger, call 112 (local emergency services) now.</p>}
  <h3>My reports</h3>
  <label>Filter by status<select value={status} onChange={e=>{setStatus(e.target.value);set(1)}}>
- <option value="">All statuses</option>{['open','acknowledged','escalated','resolved'].map(s=><option key={s} value={s}>{s}</option>)}</select></label>
+ <option value="">All statuses</option>{['open','acknowledged','escalated','resolved'].map(s=><option key={s} value={s}>{STATUS[s]}</option>)}</select></label>
  <Alert>{error}</Alert>{error&&<button type="button" onClick={retry}>Retry</button>}{!data&&!error&&<Loader/>}{data&&!data.rows?.length&&<p role="status" className="empty-state">No reports yet.</p>}
- {data?.rows.map(item=><Ticket key={item._id+item.version} item={item} refresh={retry}/>)}
+ {data?.rows.map(item=><Ticket key={item._id} item={item} refresh={retry}/>)}
  <nav aria-label="My reports pagination" className="inline"><span role="status">Page {page}</span>{page>1&&<button type="button" onClick={()=>set(page-1)}>Previous</button>}{data?.more&&<button type="button" onClick={()=>set(page+1)}>Next</button>}</nav></>
 }
 function Panel({user}){

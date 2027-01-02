@@ -317,6 +317,44 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
     await page.getByAltText(/Approved photo of Synthetic Sedan/).waitFor();
     assert.equal((await Vehicle.findById(car)).vehiclePhotos.length, 1);
 
+    // Two people at once: a message or report reaches the open admin page, and
+    // the answer reaches the open customer page, without anybody reloading.
+    await enter('finA', '/admin/enquiries');
+    await page.getByText('Nothing here yet.').waitFor();
+    await page.evaluate(() => { window.samePage = true; });
+    const sent = await fetch(origin + '/api/contact', { method: 'POST', headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Guest Visitor', email: 'guest@example.invalid', subject: 'Airport ride', message: 'Do you go to the airport at night?' }) });
+    assert.equal(sent.status, 201);
+    await page.getByText('Do you go to the airport at night?').waitFor({ timeout: 9000 });
+    await page.locator('.live-note').getByText('New contact message').waitFor();
+    await page.getByRole('button', { name: 'Mark as done' }).click();
+    await page.getByRole('button', { name: 'Open again' }).waitFor();
+    await page.locator('.dash-nav').getByRole('link', { name: 'Support', exact: true }).click();
+    await page.getByRole('heading', { name: 'Support', exact: true }).waitFor();
+    const other = await browser.newContext({ timezoneId: 'Asia/Kolkata' });
+    await other.addCookies([{ name: 'tz_access', value: accounts.customer.cookie.split('=')[1], url: origin, httpOnly: true }]);
+    const rider = await other.newPage();
+    await rider.goto(origin + '/contact');
+    await rider.getByRole('combobox', { name: 'Category', exact: true }).selectOption('No-show');
+    assert.equal(await rider.getByRole('combobox', { name: 'Which trip?' }).getAttribute('required'), '');
+    await rider.getByRole('combobox', { name: 'Category', exact: true }).selectOption('Payment');
+    await rider.getByLabel('Details').fill('I paid the toll twice');
+    await rider.getByRole('button', { name: 'Submit report' }).click();
+    await rider.getByRole('link', { name: 'Open support history' }).click();
+    await page.getByText('I paid the toll twice').waitFor({ timeout: 9000 });
+    const card = page.locator('.box').filter({ hasText: 'I paid the toll twice' });
+    await card.getByLabel('Your answer').fill('We will return one toll');
+    await rider.getByRole('textbox', { name: 'Message' }).fill('Half typed');
+    await card.getByRole('button', { name: 'Send answer' }).click();
+    await rider.getByText('We will return one toll').waitFor({ timeout: 9000 });
+    await rider.getByText('Seen by support').first().waitFor();
+    assert.equal(await rider.getByRole('textbox', { name: 'Message' }).inputValue(), 'Half typed');
+    assert.equal(await rider.evaluate(() => fetch('/api/v2/control/enquiries').then(r => r.status)), 403);
+    assert.deepEqual(await rider.evaluate(() => fetch('/api/v2/pulse').then(r => r.json()).then(d => Object.keys(d.areas).sort())), ['bookings', 'cases', 'notices']);
+    assert.equal(await page.evaluate(() => window.samePage), true);
+    await shot('admin-support-live', 1440, 960);
+    await other.close();
+
     assert.deepEqual(errors, []);
   } catch (e) {
     console.log((await page.locator('body').innerText().catch(() => '')).slice(-800));

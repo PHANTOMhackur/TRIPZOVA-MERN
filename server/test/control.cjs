@@ -94,7 +94,7 @@ module.exports=async function control({page,origin,accounts,session}){
   await page.getByText('Open your trips',{exact:true}).waitFor()
   await shot('answers',390)
   await click('Contact support')
-  await page.getByLabel('Category',{exact:true}).fill('Complaint')
+  await page.getByRole('combobox',{name:'Category',exact:true}).selectOption('Complaint')
   await page.getByLabel('Details',{exact:true}).fill('Test case')
   await shot('support-ticket',390)
   await click('Submit report')

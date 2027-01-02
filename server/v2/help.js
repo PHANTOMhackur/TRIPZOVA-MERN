@@ -86,11 +86,11 @@ async function list(req,res,model,filter,fields){
 // page ending just before that index, newest page first by default. Page
 // size is capped; responses always state the total and whether more exist.
 const EVENT_PAGE=20,EVENT_PAGE_MAX=50;
-function eventPage(events,staff,before,limit=EVENT_PAGE){
+function eventPage(events,staff,before,limit=EVENT_PAGE,owner){
   const visible=events.map((e,index)=>({e,index})).filter(({e})=>staff||!e.internal)
   const end=before===undefined?visible.length:visible.filter(({index})=>index<before).length
   const slice=visible.slice(Math.max(0,end-limit),end)
-  return {events:slice.map(({e})=>staff?e:{at:e.at,message:e.message,status:e.status}),
+  return {events:slice.map(({e})=>staff?e:{at:e.at,message:e.message,status:e.status,...(owner&&{from:owner.equals(e.actor)?'you':'support'})}),
     eventsTotal:visible.length,eventsMore:end>slice.length,
     eventsBefore:slice.length?slice[0].index:null}
 }
@@ -102,7 +102,7 @@ function eventQuery(req){
 }
 function mine(c){
   return {_id:c._id,version:c.version,kind:c.kind,category:c.category,status:c.status,booking:c.booking,
-    ...eventPage(c.events,false)}
+    ...eventPage(c.events,false,undefined,undefined,c.owner)}
 }
 router.get('/help/cases',async(req,res)=>{
   // Tranche 9: status/kind filters for the owner's own case list.
@@ -118,6 +118,16 @@ router.get('/help/cases',async(req,res)=>{
   }
   const cases=await Case.find(where).sort({_id:-1}).skip(page(req)).limit(21)
   res.json({rows:cases.slice(0,20).map(mine),more:cases.length>20})
+})
+// The reporter's own trips, to pick from in the report form.
+router.get('/help/trips',allow('customer','traveller','partner','driver'),async(req,res)=>{
+  const where={state:{$exists:true}}
+  if(req.user.role==='driver'){
+    const driver=await DriverProfile.findOne({user:req.user._id}).select('_id')
+    where._id={$in:driver?await Assignment.find({driver:driver._id,$or:[{active:true},{state:'completed'}]}).sort({_id:-1}).limit(30).distinct('booking'):[]}
+  }else where[req.user.role==='partner'?'partner':'customer']=req.user._id
+  const rows=await Booking.find(where).sort({_id:-1}).limit(30).select('bookingNumber pickupAt state').lean()
+  res.json({rows:rows.map(b=>({id:b._id,number:b.bookingNumber,pickupAt:b.pickupAt,state:b.state}))})
 })
 router.get('/help/cases/:id/events',async(req,res)=>{
   check(db.isObjectIdOrHexString(req.params.id))
@@ -235,7 +245,7 @@ router.post('/control/verify',require('express-rate-limit')({windowMs:600000,max
 router.use('/control',async(req,res,next)=>{
   const area=req.path.split('/')[1]
   if(!/^[a-z]+$/.test(area))fail(404,'NOT_FOUND')
-  const scope=({denials:'access',privacy:'access',staff:'access',settings:'settings',reconcile:'finance',menu:'content',ledger:'finance',support:'support',safety:'safety',accounts:'access',audit:'access'})[area]||'operations'
+  const scope=({denials:'access',privacy:'access',staff:'access',settings:'settings',reconcile:'finance',menu:'content',ledger:'finance',support:'support',enquiries:'support',safety:'safety',accounts:'access',audit:'access'})[area]||'operations'
   if(area==='cases'){
     const id=req.path.split('/')[2]
     check(db.isObjectIdOrHexString(id))
@@ -244,7 +254,7 @@ router.use('/control',async(req,res,next)=>{
     await access(req,c.kind,true)
     req.caseKind=c.kind
   }else{
-    await access(req,scope,req.method!=='GET')
+    await access(req,scope,req.method!=='GET'||area==='enquiries')
     if(area==='overview')await access(req,'finance')
   }
   if(req.method==='GET')await AuditLog.create({actor:req.user._id,action:'read.'+area,target:area,requestId:req.id})
@@ -342,6 +352,16 @@ router.post('/control/accounts/:id',async(req,res)=>{
   })
   res.json({action})
 })
+// Messages from the public Contact page. Answered by email or phone.
+router.post('/control/enquiries/:id',async(req,res)=>{
+  const {id}=req.params,{status}=req.body
+  check(db.isObjectIdOrHexString(id)&&['new','resolved'].includes(status))
+  await audited(req,'enquiry.'+status,id,async session=>{
+    const changed=await ContactMessage.updateOne({_id:id},{$set:{status}},{session})
+    if(!changed.matchedCount)fail(404,'NOT_FOUND')
+  })
+  res.json({status})
+})
 router.post('/control/jobs/:id',async(req,res)=>{
   const {id}=req.params,{action,reason}=req.body
   check(db.isObjectIdOrHexString(id)&&['retry','dead'].includes(action))
@@ -370,8 +390,9 @@ router.post('/control/menu',async(req,res)=>{
   }catch(e){if(e.code===11000)fail(409,'MENU_CHANGED');throw e}
   res.json({revision:revision+1})
 })
-const M=require('./models')
+const M=require('./models'),ContactMessage=require('../models/ContactMessage')
 const views={
+  enquiries:[ContactMessage,{},'name email phone subject message status createdAt'],
   denials:[M.AccessDenial,{},'actor action requestId createdAt'],
   privacy:[M.PrivacyRequest,{},'owner status consent updatedAt'],
   staff:[M.StaffAccess,{},'user scopes version'],
@@ -409,7 +430,7 @@ router.get('/control/overview',async(req,res)=>{
     User.countDocuments({partnerStatus:'pending'}),Vehicle.countDocuments({adminApproval:'pending'}),DriverProfile.countDocuments({status:'pending'})
   ])
   metrics.push([{_id:'Unblocked now',total:fleet[0]?.total||0},{_id:'Partner applications',total:pendingPartners},{_id:'Pending vehicles',total:pendingFleet},{_id:'Pending drivers',total:pendingDrivers}],
-    [{_id:'Due less collections',total:receivables[0]?.total||0}])
+    [{_id:'Due less collections',total:receivables[0]?.total||0}],[{_id:'new',total:await ContactMessage.countDocuments({status:'new'})}])
   res.json({metrics})
 })
 function dateFilter(req){
@@ -423,12 +444,12 @@ router.get('/control/:view',async(req,res)=>{
   if(!Object.hasOwn(views,req.params.view))fail(404,'NOT_FOUND')
   const [model,base,fields]=views[req.params.view],filter={...base,...dateFilter(req)}
   if(req.query.state){
-    const key=({accounts:'accountStatus',bookings:'state',fleet:'adminApproval',approvals:'status',support:'status',safety:'status',drivers:'status',notices:'status'})[req.params.view]
+    const key=({accounts:'accountStatus',bookings:'state',fleet:'adminApproval',approvals:'status',support:'status',safety:'status',enquiries:'status',drivers:'status',notices:'status'})[req.params.view]
     check(key&&typeof req.query.state==='string'&&/^[a-z_]{1,35}$/.test(req.query.state))
     filter[key]=req.query.state
   }
   if(req.query.search){
-    const field=({accounts:'firstName',fleet:'vehicleNumber',bookings:'bookingNumber',branches:'branchCode',support:'category',safety:'category'})[req.params.view]
+    const field=({accounts:'firstName',fleet:'vehicleNumber',bookings:'bookingNumber',branches:'branchCode',support:'category',safety:'category',enquiries:'name'})[req.params.view]
     check(field&&typeof req.query.search==='string'&&/^[a-zA-Z0-9 -]{1,60}$/.test(req.query.search))
     filter[field]={$regex:'^'+req.query.search,$options:'i'}
   }
