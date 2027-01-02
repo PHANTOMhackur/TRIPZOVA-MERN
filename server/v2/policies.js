@@ -1,6 +1,7 @@
 ﻿const {PolicyRevision:Revision,OperationsReview}=require('./models')
 const {check,integer,id,policy,date}=require('./pricing')
 const {fail}=require('./core')
+const {soleAdmin}=require('./staff')
 const latest=(filter={},session=null)=>Revision.findOne(filter).sort({revision:-1}).session(session).lean()
 const live=async fallback=>(await latest({stage:'published'}))?.policy||fallback
 const allowed='version matrixVersion validUntil confirmation cashEnabled allowPickupCash quoteSec holdSec responseSec contactSec dutySec restSec turnaroundSec commissionBps pinAttempts cancellation rates routes serviceAreas servicePoints placeLabels placeCoordinates bookingTypes reviewEditSec supportSec notifications features vehicleCategories ownerPolicy'.split(' ')
@@ -131,7 +132,7 @@ function mount(router,audited){
     }
     if(req.query.proposal){check(id(req.query.proposal));data=await proposed(structuredClone(data),req.query.proposal)}
     const historyRows=await Revision.find().sort({revision:-1}).limit(101).select('revision stage actor author reason createdAt')
-    res.json({revision:head?.revision||0,stage:head?.stage,policy:data,published,history:historyRows.slice(0,100),historyMore:historyRows.length>100})
+    res.json({soleAdmin:soleAdmin(),revision:head?.revision||0,stage:head?.stage,policy:data,published,history:historyRows.slice(0,100),historyMore:historyRows.length>100})
   })
   router.post('/control/settings',async(req,res)=>{
     const {revision,stage,reason}=req.body
@@ -145,7 +146,7 @@ function mount(router,audited){
       const draft=stage==='draft'
       if(!draft){
         check(last?.stage===(stage==='approved'?'draft':'approved'),'INVALID_STAGE',409)
-        if(stage==='approved')check(!actor.equals(last.author),'SECOND_REVIEWER_REQUIRED',403)
+        if(stage==='approved')check(soleAdmin()||!actor.equals(last.author),'SECOND_REVIEWER_REQUIRED',403)
       }
       const next=validate({... (draft?req.body.policy:last.policy),version:'db-'+(revision+1)})
       await Revision.create([{revision:revision+1,stage,actor,author:draft?actor:last.author,policy:next,reason}],{session})

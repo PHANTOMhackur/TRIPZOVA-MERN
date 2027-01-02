@@ -90,7 +90,12 @@ test('tranche4 DB flow: agreements, reversal, settlement, reviews, duty, launch 
   const invite=await api('finA','control/launch-invites',
     {partner:accounts.owner._id,branch,city:'Surat',serviceAreas:['Surat'],reason:'pilot'},201);
   await api('finA','control/launch-invites/'+invite.id+'/decision',{action:'approved',reason:'self'},403);
-  await api('finB','control/launch-invites/'+invite.id+'/decision',{action:'approved',reason:'pilot approved'});
+  process.env.TRIPZOVA_SINGLE_ADMIN='true'; // only the exact word yes counts
+  await api('finA','control/launch-invites/'+invite.id+'/decision',{action:'approved',reason:'self'},403);
+  process.env.TRIPZOVA_SINGLE_ADMIN='yes';
+  try{await api('finA','control/launch-invites/'+invite.id+'/decision',{action:'approved',reason:'only admin'});}
+  finally{delete process.env.TRIPZOVA_SINGLE_ADMIN;}
+  assert.equal((await api('a','catalog')).immediate,false);
   assert.equal((await quote()).totalPaise,215000);
 
   // Commission agreement: author cannot approve; approved 7.5% snapshots.

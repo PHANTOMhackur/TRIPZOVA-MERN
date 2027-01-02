@@ -110,4 +110,8 @@ async function changeStaff({actor,target,permissions,reason,requestId,bootstrap=
     await AuditLog.create([{actor,action:'staff.'+(bootstrap?'provision':'change')+':'+permissions.join(',')+':'+reason,target,requestId}],{session})
   })
 }
-module.exports={access,verify,enroll,changeStaff,scopes}
+// Owner choice (2027-01-02): with one admin, that admin may approve their own
+// price rules and partner invites. Every step is still written to the audit log.
+// Commission agreements and refunds keep their second reviewer.
+const soleAdmin=()=>process.env.TRIPZOVA_SINGLE_ADMIN==='yes'
+module.exports={soleAdmin,access,verify,enroll,changeStaff,scopes}

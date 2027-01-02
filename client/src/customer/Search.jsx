@@ -45,6 +45,8 @@ function Planner({catalog,mode}){
     set(s=>({...s,timing:mode==='/'?'immediate':'scheduled',trip:mode==='/rentals'?'rental':'one_way'}))
     show(mode!=='/')
   },[mode])
+  const noNow=catalog.data?.immediate===false
+  useEffect(()=>{if(noNow&&f.timing==='immediate')set(s=>({...s,timing:'scheduled'}))},[noNow,f.timing])
   const kind=f.kind||'category'
   const options=vehicles.map(v=>[kind==='exact'?v._id:v[kind+'Key'],kind==='exact'?v.vehicleName+' · '+v._id.slice(-5):keyLabel(v[kind+'Key'])]).filter(([v])=>v)
   // 'any' is offered only when the service says it accepts it.
@@ -74,7 +76,7 @@ function Planner({catalog,mode}){
         <LocationInput label="Pick-up" icon={LocateFixed} catalog={places} value={fromPlace} onChange={setPlace('from','fromPlace')} placeholder="City, area or address" required/>
         <button type="button" aria-label="Swap locations" className="swap icon" onClick={()=>set({...f,from:f.to,to:f.from,fromPlace:f.toPlace,toPlace:f.fromPlace,stops:[...(f.stops||[])].reverse(),stopPlaces:[...(f.stopPlaces||[])].reverse()})}><ArrowLeftRight size={16}/></button>
         <LocationInput label="Drop-off" icon={MapPin} catalog={places} value={toPlace} onChange={setPlace('to','toPlace')} placeholder="Where to?" required/>
-        <Picker title="When" icon={CalendarDays} value={f.timing} items={[[ 'immediate','Now'],['scheduled','Schedule']]} change={v=>{change('timing')(v);show(true)}}/>
+        <Picker title="When" icon={CalendarDays} value={f.timing} items={[...(noNow?[]:[['immediate','Now']]),['scheduled','Schedule']]} change={v=>{change('timing')(v);show(true)}}/>
         <Picker title="Passengers" icon={Users} value={f.riders||1} items={Array.from({length:16},(_,i)=>[i+1,(i+1)+' rider'+(i?'s':'')])} change={v=>change('riders')(Number(v))}/>
         <Button type="submit" disabled={!choices.length||sameLocations||!fromPlace||!toPlace}><Glass size={18} aria-hidden="true"/>Find rides</Button>
       </div>

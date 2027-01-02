@@ -149,6 +149,19 @@ test('V2 inventory and lifecycle',{timeout:90000},async t=>{
       await api('owner','partner/fleet/'+v.id+'/edit',{...edit,categoryKey:'sedan',expectedVersion:1},422)
     }finally{delete app.locals.bookingPolicy.vehicleCategories}
   })
+  await t.test('A car from the old site is completed in place, by its own partner only',async()=>{
+    const old=await Vehicle.create({partner:accounts.owner._id,vehicleName:'Old',vehicleNumber:'GJ 05-OLD 77',vehicleType:'suv',fuelType:'diesel',
+      seatCapacity:7,vehicleStatus:'active',adminApproval:'approved',availabilityStatus:'maintenance',vehiclePhotos:['https://example.invalid/a.jpg']})
+    assert.deepEqual((await api('owner','operations')).oldCars.map(v=>v._id),[old.id])
+    const moved=await api('owner','partner/fleet',{...spec,vehicleNumber:'GJ05OLD77'})
+    assert.equal(moved.id,old.id)
+    const now=await Vehicle.findById(old._id)
+    assert.deepEqual([now.vehicleNumber,now.vehicleStatus,now.adminApproval,now.availabilityStatus,now.vehiclePhotos.length],['GJ05OLD77','pending','pending','available',1])
+    assert.equal((await api('owner','operations')).oldCars.length,0)
+    await api('owner','partner/fleet',{...spec,vehicleNumber:'GJ05OLD77'},409)
+    await Vehicle.create({partner:accounts.outsider._id,vehicleName:'Theirs',vehicleNumber:'GJ05THEIRS',vehicleType:'suv',fuelType:'diesel',seatCapacity:7})
+    await api('owner','partner/fleet',{...spec,vehicleNumber:'GJ05THEIRS'},409)
+  })
   const added=await api('owner','partner/fleet',spec);
   await api('owner','partner/fleet',spec,409);
   await api('outsider','partner/fleet/'+added.id+'/archive',{expectedVersion:0},403);
