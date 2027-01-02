@@ -5,7 +5,7 @@ import {useAuth} from './context/AuthContext'
 import {Alert,Loader,Card,Modal,useRead,useTask} from './customer/ui'
 import {command,get,submit,label,money,when} from './customer/api'
 import {Conversation,Ticket} from './Help'
-import {Security,Settings,Decision,Attachments} from './Controls'
+import {Security,Settings,Decision,Attachments,PapersChecked} from './Controls'
 import OwnerOpsAdmin,{OWNER_OPS_AREAS} from './OwnerOpsAdmin'
 import DashboardShell from './dashboard/DashboardShell'
 import {Activity,BadgeCheck,BarChart3,Bell,BookOpen,Building2,CalendarDays,CarFront,ClipboardList,Copy,EyeOff,FileText,Gavel,HandCoins,HeartPulse,Image as ImageIcon,History,KeyRound,LayoutGrid,LifeBuoy,ListChecks,Lock,MessageSquare,Receipt,Scale,ScrollText,Settings as SettingsIcon,ShieldAlert,Ticket as TicketIcon,Undo2,Users,Wallet} from 'lucide-react'
@@ -119,7 +119,7 @@ function Cell({k,v}){
 function Table({rows,name,refresh}){
  const keys=[...new Set(rows.flatMap(Object.keys))]
  return <div className="scroll" tabIndex={0} role="region" aria-label={label(name)+' records table'}><table><caption className="sr-only">{label(name)} records</caption><thead><tr><th scope="col">Actions</th>{keys.map(k=><th scope="col" key={k}>{heading(k)}</th>)}</tr></thead>
- <tbody>{rows.map(r=><tr key={r._id||name}><td><Decision name={name} row={r} refresh={refresh}/>{name==='approvals'&&r.kind!=='pricing'&&<Attachments type="review" target={r._id} staff/>}<Actions name={name} row={r} refresh={refresh}/></td>{keys.map(k=><td key={k}><Cell k={k} v={r[k]}/></td>)}</tr>)}</tbody></table></div>
+ <tbody>{rows.map(r=><tr key={r._id||name}><td><Decision name={name} row={r} refresh={refresh}/>{name==='approvals'&&r.kind!=='pricing'&&<><Attachments type="review" target={r._id} staff/>{r.status==='pending'&&<PapersChecked review={r} refresh={refresh}/>}</>}<Actions name={name} row={r} refresh={refresh}/></td>{keys.map(k=><td key={k}><Cell k={k} v={r[k]}/></td>)}</tr>)}</tbody></table></div>
 }
 function View({name}){
  const [page,set]=useState(1),[query,filter]=useState('')

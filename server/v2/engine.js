@@ -990,7 +990,9 @@ router.get('/catalog',async(req,res)=>{
   res.json({places:keys.map(key=>({key,name:p.placeLabels?.[key]||key,label:p.placeLabels?.[key]||key,
       state:p.placeStates?.[key]||null,coordinates:p.placeCoordinates?.[key]||null,
       lat:p.placeCoordinates?.[key]?.lat??null,lng:p.placeCoordinates?.[key]?.lng??null})),
-    vehicles:vehicleRows.slice(0,500),more:{vehicles:vehicleRows.length>500},categories:categories(p),cashEnabled:p.cashEnabled===true});
+    vehicles:vehicleRows.slice(0,500),more:{vehicles:vehicleRows.length>500},categories:categories(p),cashEnabled:p.cashEnabled===true,
+    // Same rule as price(): the planner must not offer "Now" when it is refused.
+    immediate:p.features?.immediate!==false&&(p.ownerPolicy===undefined||owner.normalizeOwnerPolicy(p.ownerPolicy).scope.immediate===true)});
 });
 // Tranche 16: suggest approved places by prefix/substring. Real pricing
 // stays route-matrix only; a production geocoder (Nominatim/Google
@@ -1087,16 +1089,24 @@ function fields(x,p,current){
   check(!p.vehicleCategories||x.categoryKey===current||categories(p).some(c=>c.key===x.categoryKey),'INVALID_CATEGORY')
   return Object.fromEntries(specs.split(' ').map(k=>[k,x[k]]))
 }
+const plate=n=>String(n).toUpperCase().replace(/[ -]/g,'')
+const oldSite={branch:{$exists:false},canonicalRegistration:{$exists:false},vehicleStatus:{$ne:'inactive'}}
 post('/partner/fleet',partner,specs+' branchId vehicleNumber',async({u,s,x,p})=>{
   check(id(x.branchId)&&plain(x.vehicleNumber))
   await staff(s,u,x.branchId)
   await get(M.Membership,{user:u._id,branch:x.branchId,status:'active',roles:{$in:['owner','manager']}},s)
-  const reg=x.vehicleNumber.toUpperCase().replace(/[ -]/g,'')
+  const reg=plate(x.vehicleNumber)
   check(/^[A-Z0-9]{5,20}$/.test(reg))
-  check(!await VehicleModel.exists({$or:[{canonicalRegistration:reg},{vehicleNumber:reg}]}).session(s),'DUPLICATE',409)
+  // A car from the old site (no branch yet) is completed in place by its own
+  // partner, so its photos and past trips stay with it. Review starts again.
+  const old=(await VehicleModel.find({...oldSite,partner:u._id}).limit(500).session(s)).find(v=>plate(v.vehicleNumber)===reg)
+  check(!await VehicleModel.exists({...(old&&{_id:{$ne:old._id}}),$or:[{canonicalRegistration:reg},{vehicleNumber:reg}]}).session(s),'DUPLICATE',409)
   check((await M.Branch.updateOne({_id:x.branchId,status:'active'},{$inc:{version:1}},{session:s})).matchedCount)
-  const v=await create(VehicleModel,{...fields(x,p),partner:u._id,branch:x.branchId,vehicleNumber:reg,canonicalRegistration:reg,vehicleStatus:'pending',adminApproval:'pending'},s)
-  await create(M.ScheduleHead,I.resource('vehicle',v._id),s)
+  const data={...fields(x,p),partner:u._id,branch:x.branchId,vehicleNumber:reg,canonicalRegistration:reg,vehicleStatus:'pending',adminApproval:'pending'}
+  const v=old||await create(VehicleModel,data,s)
+  // The old site's on/off switch has no control here; "Block time" replaces it.
+  if(old){Object.assign(old,data,{availabilityStatus:'available',availabilityNote:''});old.version++;await old.save({session:s})}
+  await M.ScheduleHead.updateOne(I.resource('vehicle',v._id),{$setOnInsert:{version:0}},{session:s,upsert:true})
   return result(v)
 })
 for(const op of ['archive','edit','approve','photo']){
@@ -1209,7 +1219,8 @@ router.get('/operations',authenticate,async(req,res)=>{
   const profile=await Profile.findOne({user:u._id}).select('businessName displayName phone address city __v')
   const returnPage=await capped(M.BookingReturn.find({partner:u._id,state:{$in:['pending_ready','exception_open']}}).sort({_id:-1})
     .select('booking vehicle driver state actualReadyAt exceptionCase version'),50)
-  res.json({reviews,staffList:staffPage.rows,photosEnabled:require('./photos').photosEnabled(req),branches,fleet,bookings:bookingsPage.rows,summary,ledger,totals,team,calendar:calendarPage.rows,profile,returnStates:returnPage.rows,
+  const oldCars=await VehicleModel.find({...oldSite,partner:u._id}).select('vehicleName vehicleNumber vehicleType fuelType seatCapacity').sort({_id:1}).limit(50)
+  res.json({oldCars,reviews,staffList:staffPage.rows,photosEnabled:require('./photos').photosEnabled(req),branches,fleet,bookings:bookingsPage.rows,summary,ledger,totals,team,calendar:calendarPage.rows,profile,returnStates:returnPage.rows,
     vehicleCategories:categories(p),
     rates:Object.fromEntries(fleet.map(v=>[v.id,p.rates[v.id]])),
     more:{reviews:reviewsPage.more,branches:membershipsPage.more,staffList:staffPage.more,fleet:fleetPage.more,

@@ -66,7 +66,7 @@ export function Settings({data,retry}){
    task.run(async()=>{await submit('/control/settings',{stage,revision:data.revision,reason,policy});retry()})
  }
  return <Card><h2>Operating policy · {data.stage||'Environment baseline'} #{data.revision}</h2>
- <p>Amounts in integer paise. Commission in basis points. Directed routes define service areas. Approval requires another settings administrator.</p>
+ <p>Amounts in integer paise. Commission in basis points. Directed routes define service areas. {data.soleAdmin?'You can approve your own draft; every step is recorded.':'Approval requires another settings administrator.'}</p>
  {policy&&typeof policy==='object'&&!Array.isArray(policy)&&(!policy.bookingTypes||Array.isArray(policy.bookingTypes))&&<PolicyFields policy={policy} update={set}/>}
  <label>Approved pricing review ID<input value={proposal} onChange={e=>choose(e.target.value)}/></label>
  <button type="button" disabled={!proposal} onClick={()=>load('proposal='+encodeURIComponent(proposal))}>Import into editor</button>
@@ -160,6 +160,32 @@ export function Profile(){
  <p>Deletion requests are reviewed. Booking and financial records are retained.</p>
  {data.status==='requested'?<button type="submit" value="withdraw">Withdraw deletion request</button>:<button type="submit" value="request">Request account deletion</button>}</form>}
  <Alert>{task.error}</Alert></>
+}
+// Free route while uploads are off: staff see the original papers in person and
+// record it. Each paper becomes an audited, time-limited entry on the review.
+export function PapersChecked({review,refresh}){
+ const [open,set]=useState(false),[seen,mark]=useState([]),task=useTask()
+ const {data,error,retry}=useRead(open?'/evidence/review/'+review._id:null),{data:done,retry:again}=useRead(open?'/control/exemptions/'+review._id:null)
+ const needed=data?.requiredDocTypes||[],have=(done?.rows||[]).filter(r=>!r.revokedAt&&new Date(r.expiresAt)>=new Date(review.documentsUntil)).map(r=>r.docType),left=needed.filter(t=>!have.includes(t))
+ return <details onToggle={e=>set(e.currentTarget.open)}><summary>Check original papers</summary>
+ {open&&!data&&!error&&<p role="status">Loading the list…</p>}
+ {data&&!data.requiredDocTypes&&<p>The list of required papers is not set yet, so nothing can be approved.</p>}
+ {have.length>0&&<p role="status">Recorded: {have.map(label).join(', ')}</p>}
+ {data?.requiredDocTypes&&done&&(left.length?<form onSubmit={e=>{
+   e.preventDefault()
+   const reason=('Original seen in person: '+new FormData(e.currentTarget).get('note').trim()).slice(0,180)
+   task.run(async()=>{
+     try{for(const docType of left)await submit('/control/exemptions/'+review._id,{docType,reason,expiresAt:new Date(review.documentsUntil).toISOString()})}
+     finally{again()}
+     refresh()
+   })
+ }}><p>Tick each paper only after you have seen the original. No copy is stored here, so keep your own.</p>
+ {left.map(t=><label key={t}><input type="checkbox" required checked={seen.includes(t)} onChange={e=>mark(e.target.checked?[...seen,t]:seen.filter(x=>x!==t))}/>{label(t)}</label>)}
+ <label><input type="checkbox" required/>None of them expires before {when(review.documentsUntil)}</label>
+ <p><small>That date came from the partner. If a paper ends sooner, reject this and ask for the right date.</small></p>
+ <label>Note, such as where you saw them<input required name="note" maxLength={120}/></label>
+ <button type="submit" disabled={task.busy}>{task.busy?'Recording…':'I have seen these originals'}</button></form>:<p role="status">All required papers are recorded. Choose “approved” under Manage to finish.</p>)}
+ <Alert>{error||task.error}</Alert>{error&&<button type="button" onClick={retry}>Retry</button>}</details>
 }
 export function Attachments({type,target,staff=false}){
  const [open,set]=useState(false),path='/evidence/'+type+'/'+target,{data,retry,error}=useRead(open?path:null),task=useTask()

@@ -597,7 +597,7 @@ staffRoute('post', '/control/launch-invites/:id/decision', 'operations', async (
     check(invite, 'NOT_FOUND', 404);
     if (action === 'approved') {
       check(invite.status === 'invited', 'STALE_INVITE', 409);
-      check(String(invite.invitedBy) !== String(req.user._id), 'INVITER_CANNOT_APPROVE', 403);
+      check(require('./staff').soleAdmin() || String(invite.invitedBy) !== String(req.user._id), 'INVITER_CANNOT_APPROVE', 403);
       invite.status = 'approved'; invite.approvedBy = req.user._id;
     } else {
       check(invite.status !== 'revoked', 'STALE_INVITE', 409);

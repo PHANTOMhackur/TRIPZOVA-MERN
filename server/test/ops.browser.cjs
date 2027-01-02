@@ -238,6 +238,45 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
     await shot('driver-declared-work-tablet', 820, 1180);
     await shot('driver-declared-work-desktop', 1440, 960);
 
+    // Papers checked in person: admin records the originals, then approves.
+    const papers = await M.OperationsReview.create({ applicant: accounts.customer._id, kind: 'driver', status: 'pending',
+      details: { reference: 'in-person' }, documentsUntil: iso(864000000) });
+    await enter('finA', '/admin/approvals');
+    await page.getByText('Check original papers').click();
+    await page.getByLabel('Fixture-doc').check();
+    await page.getByLabel(/None of them expires before/).check();
+    await page.getByLabel('Note, such as where you saw them').fill('office');
+    await shot('admin-papers-checked', 1440, 960);
+    await shot('admin-papers-checked-mobile', 390, 844);
+    await page.getByRole('button', { name: 'I have seen these originals' }).click();
+    await page.getByText(/All required papers are recorded|Recorded: Fixture-doc/).first().waitFor();
+    const [paper] = await M.DocumentExemption.find({ review: papers._id });
+    assert.equal(paper.reason, 'Original seen in person: office');
+    assert.equal(+paper.expiresAt, +papers.documentsUntil);
+
+    // A car from the old site is brought over from the partner's own page.
+    const oldCar = await Vehicle.create({ partner: accounts.owner._id, vehicleName: 'Old Site Car', vehicleNumber: 'GJ 05 ZZ 1',
+      vehicleType: 'suv', fuelType: 'diesel', seatCapacity: 7 });
+    await enter('owner', '/partner/vehicles');
+    await page.getByText('Cars from the old site').waitFor();
+    await shot('partner-old-cars', 1440, 960);
+    await page.getByRole('button', { name: 'Bring over' }).click();
+    const form = page.locator('dialog[open]');
+    await form.getByLabel(/category/i).first().fill('suv');
+    await form.getByLabel(/model/i).first().fill('old-site-car');
+    await form.getByLabel(/luggage/i).first().fill('3');
+    await shot('partner-old-car-form', 1440, 960);
+    await form.locator('button[type=submit]').click();
+    await page.getByText('Cars from the old site').waitFor({ state: 'detached' });
+    assert.equal((await Vehicle.findById(oldCar._id)).vehicleNumber, 'GJ05ZZ1');
+    await Vehicle.deleteOne({ _id: oldCar._id });
+
+    // Owner rules here allow scheduled rides only, so the planner must not offer "Now".
+    await enter('customer', '/');
+    const timing = page.locator('select').filter({ has: page.locator('option[value=scheduled]') }).first();
+    await timing.locator('option[value=immediate]').waitFor({ state: 'detached' });
+    assert.equal(await timing.inputValue(), 'scheduled');
+
     // Private document: a phone photo, checked by a pretend scanner.
     const picture = { name: 'phone.jpg', mimeType: 'image/jpeg', buffer: await require('sharp')({ create:
       { width: 640, height: 480, channels: 3, background: '#16a394' } }).jpeg().toBuffer() };
