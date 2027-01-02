@@ -206,12 +206,12 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
   try {
     // Admin owner-ops surfaces.
     const adminAreas = [
-      ['commission-agreements', /Commission agreements/],
+      ['commission-agreements', /Commission deals/],
       ['settlements', /Settlements/],
-      ['refund-reversal', /Refund reversal/],
+      ['refund-reversal', /Refund commission/],
       ['cancellation-reviews', /Cancellation reviews/],
-      ['launch-invites', /Launch invites/],
-      ['launch-metrics', /Launch metrics/],
+      ['launch-invites', /Partner invites/],
+      ['launch-metrics', /Launch numbers/],
     ];
     for (const [area, title] of adminAreas) {
       await enter('finA', '/admin/' + area);
@@ -241,6 +241,12 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
     // Papers checked in person: admin records the originals, then approves.
     const papers = await M.OperationsReview.create({ applicant: accounts.customer._id, kind: 'driver', status: 'pending',
       details: { reference: 'in-person' }, documentsUntil: iso(864000000) });
+    await enter('finA', '/admin/fleet');
+    const cars = await page.evaluate(() => fetch('/api/v2/control/fleet').then(r => r.json()));
+    assert.match(cars.names[cars.rows[0].partner], /\w/);
+    assert.ok(cars.rows[0]._id in cars.steps);
+    await enter('customer', '/');
+    assert.equal(await page.evaluate(() => fetch('/api/v2/control/partners').then(r => r.status)), 403);
     await enter('finA', '/admin/approvals');
     await page.getByText('Check original papers').click();
     await page.getByLabel('Fixture-doc').check();
@@ -248,8 +254,9 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
     await page.getByLabel('Note, such as where you saw them').fill('office');
     await shot('admin-papers-checked', 1440, 960);
     await shot('admin-papers-checked-mobile', 390, 844);
-    await page.getByRole('button', { name: 'I have seen these originals' }).click();
-    await page.getByText(/All required papers are recorded|Recorded: Fixture-doc/).first().waitFor();
+    await page.getByRole('button', { name: 'I saw these papers, approve' }).click();
+    await page.getByText('Nothing here. Choose “Show all” to see the rest.').waitFor();
+    assert.equal((await M.OperationsReview.findById(papers._id)).status, 'approved');
     const [paper] = await M.DocumentExemption.find({ review: papers._id });
     assert.equal(paper.reason, 'Original seen in person: office');
     assert.equal(+paper.expiresAt, +papers.documentsUntil);
@@ -284,7 +291,7 @@ test('owner-ops browser surfaces (admin, partner settlements, driver declared wo
       details: { reference: 'browser' }, documentsUntil: iso(864000000) });
     backend.locals.scanEvidence = async () => 'clean'; backend.locals.retentionSec = 86400;
     await enter('owner', '/partner/profile');
-    await page.getByText('Private attachments').first().click();
+    await page.getByText('Uploaded papers').first().click();
     await page.getByLabel(/Photo or PDF, up to 10 MB/).setInputFiles(picture);
     await page.getByRole('button', { name: 'Attach', exact: true }).click();
     await page.getByRole('link', { name: 'Download', exact: true }).waitFor();

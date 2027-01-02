@@ -306,3 +306,10 @@ test('free customer sign-up: emailed code, bound to the browser, limited tries; 
   assert.equal((await request('/v2/push',{endpoint:'https://fcm.googleapis.com/fcm/send/abc'},cookies(done))).status,200);
   assert.deepEqual(await (await request('/v2/push/latest',null,cookies(done))).json(),{items:[]});
 });
+test('visitors behind the website proxy do not share one request limit',async ()=>{
+  const left=async forwarded=>Number((await fetch(base+'/v2/capabilities',{headers:{origin,'x-forwarded-for':forwarded}})).headers.get('ratelimit-remaining'));
+  const first=await left('203.0.113.1, 10.0.0.9');
+  assert.equal(await left('203.0.113.2, 10.0.0.9'),first);
+  assert.equal(await left('203.0.113.1, 10.0.0.9'),first-1);
+  assert.ok(await left('not-an-address, 10.0.0.9')>0);
+});

@@ -38,6 +38,8 @@ export const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'
 export const when=s=>new Date(s).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 // Category and model keys, such as compact-suv, as words.
 export const keyLabel=s=>label(s||'').replaceAll('-',' ').replace(/\b(suv|muv|ev)\b/gi,x=>x.toUpperCase())
+// Long booking numbers are shown short; the start is enough to search by.
+export const shortRef=s=>s?.length>20?s.slice(0,11):s
 export const label=s=>String(s).replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())
 // Saved places can carry a short key instead of an address; show it as words.
 export const place=s=>/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s||'')?s.split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' '):s

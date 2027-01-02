@@ -1,6 +1,6 @@
 import {useEffect,useState,useRef,useId} from 'react'
 import {Link,NavLink} from 'react-router-dom'
-import {X,ShieldCheck,Banknote,Eye,EyeOff} from 'lucide-react'
+import {Banknote,Bell,CalendarDays,CarFront,Eye,EyeOff,Heart,HelpCircle,LifeBuoy,MapPin,ShieldCheck,UserRound,X} from 'lucide-react'
 import Logo, {LogoMark} from '../components/Logo.jsx'
 export {Logo, LogoMark}
 import {get,message,money,label} from './api'
@@ -60,7 +60,7 @@ export function PaymentStatus({trip}){
 export function Fare({quote,title='Fare breakdown'}){
   return <><h2>{title}</h2>{quote.breakdown.map((l,i)=><div className="line row" key={i}><span>{label(l.label)}</span><strong>{money(l.amountPaise)}</strong></div>)}<div className="line row"><b>Total</b><strong>{money(quote.totalPaise)}</strong></div><small>Includes the items shown above. {(quote.meters/1000).toLocaleString()} km · {Math.ceil(quote.seconds/60)} min driving time</small></>
 }
-const workspaceLinks=[['/','Book a ride'],['/dashboard','My trips'],['/places','Saved places'],['/favourites','Favourites'],['/cases','Support history'],['/notifications','Notifications'],['/profile','Profile settings'],['/help','Help centre']]
+const workspaceLinks=[['/','Book a ride',CarFront],['/dashboard','My trips',CalendarDays],['/places','Saved places',MapPin],['/favourites','Favourites',Heart],['/cases','Support history',LifeBuoy],['/notifications','Notifications',Bell],['/profile','Profile',UserRound],['/help','Help centre',HelpCircle]]
 export function Workspace({title,children,side,className=''}){
   const {user}=useAuth(),rail=useRef()
   // On phone/tablet the account rail is a horizontal scroller; bring the
@@ -71,6 +71,6 @@ export function Workspace({title,children,side,className=''}){
   },[title])
   const body=<div><h1>{title}</h1><div className={side?'columns':'stack'}><div className="stack">{children}</div>{side}</div></div>
   if(!user)return <main className={'wrap workspace workspace-solo '+className}>{body}</main>
-  return <main className={'wrap workspace '+className}><aside ref={rail}><span className="workspace-brand" aria-hidden="true"><LogoMark size={26}/>TRIPZOVA</span><nav className="workspace-nav" aria-label="Account sections">{workspaceLinks.map(([to,text])=><NavLink key={to} to={to} end={to==='/'}>{text}</NavLink>)}</nav></aside>{body}</main>
+  return <main className={'wrap workspace '+className}><aside ref={rail}><span className="workspace-brand" aria-hidden="true"><LogoMark size={26}/>TRIPZOVA</span><nav className="workspace-nav" aria-label="Account sections">{workspaceLinks.map(([to,text,Icon])=><NavLink key={to} to={to} end={to==='/'}><Icon size={18} aria-hidden="true"/>{text}</NavLink>)}</nav></aside>{body}</main>
 }
 export const Summary=({children,className=''})=><section className={'box dark '+className}><span className="inline"><ShieldCheck aria-hidden="true"/> Trip details</span>{children}</section>

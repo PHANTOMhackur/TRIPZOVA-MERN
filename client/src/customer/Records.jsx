@@ -1,13 +1,15 @@
-﻿import {useEffect,useState} from 'react'
+import {useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
+import {Bell,CalendarDays,ChevronRight,Heart,LifeBuoy,MapPin,ReceiptText} from 'lucide-react'
 import {Alert,Button,Card,Modal,useRead,useTask} from './ui'
-import {submit,when,money} from './api'
+import {label,shortRef,submit,when,money} from './api'
 import {Load} from './Explore'
 import {Ticket} from '../Help'
 
+const links=[['/trips','My trips','See and manage your rides',CalendarDays],['/records','Booking records','Past bookings and summaries',ReceiptText],['/places','Saved places','Home, work and regular routes',MapPin],
+ ['/favourites','Favourites','Cars and operators you liked',Heart],['/notifications','Notifications','Choose what we tell you',Bell],['/cases','Support history','Your questions and our replies',LifeBuoy]]
 export function AccountLinks(){
- return <Card><h2>Travel preferences</h2><div className="inline">
- {Object.entries({records:'Booking records',places:'Saved places & routes',favourites:'Favourites',notifications:'Notification settings',cases:'Support history'}).map(([key,title])=><Link key={key} to={'/'+key}>{title}</Link>)}</div></Card>
+ return <nav className="account-menu" aria-label="Your account">{links.map(([to,title,text,Icon])=><Link key={to} to={to}><span className="item-icon"><Icon size={20} aria-hidden="true"/></span><span><b>{title}</b><small>{text}</small></span><ChevronRight size={18} aria-hidden="true"/></Link>)}</nav>
 }
 export function History(){
  const [page,set]=useState(1),[filter,setFilter]=useState({state:'',search:''})
@@ -16,14 +18,14 @@ export function History(){
  const read=useRead('/me/records?'+query)
  return <><form className="record-tools" onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));set(1);setFilter({state:v.state||'',search:(v.search||'').trim()})}}>
  <label>Status<select name="state" defaultValue=""><option value="">All statuses</option>
- {['requested','confirmed','assigned','arrived','in_progress','dropped','completed','cancelled','rejected','expired'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></label>
+ {['requested','confirmed','assigned','arrived','in_progress','dropped','completed','cancelled','rejected','expired'].map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>
  <label>Booking number starts with<input name="search" maxLength={40} pattern="[A-Za-z0-9-]*"/></label>
  <button type="submit">Apply filters</button>
  <a href={'/api/v2/me/records?csv=1'+(filter.state?'&state='+filter.state:'')+(filter.search?'&search='+encodeURIComponent(filter.search):'')} download>Download filtered records (CSV)</a></form>
  <Load read={read}>{d=><><p>Booking summaries, not tax invoices or online payment receipts.</p>
  {!d.rows.length&&<p role="status" className="empty-state">No booking records yet.</p>}
- {d.rows.map(b=><Card key={b._id}><h2><Link to={'/trips/'+b._id}>{b.bookingNumber}</Link></h2>
- <p>{b.state} · Amount due {money(b.duePaise)} · Cash acknowledged {money(b.collectedPaise)}</p>
+ {d.rows.map(b=><Card key={b._id}><h2><Link to={'/trips/'+b._id} title={b.bookingNumber}>{shortRef(b.bookingNumber)}</Link></h2>
+ <p>{label(b.state)} · Amount due {money(b.duePaise)} · Cash acknowledged {money(b.collectedPaise)}</p>
  <a href={'/api/v2/me/trips/'+b._id+'/record'} download>Download booking summary</a></Card>)}
  <nav className="inline" aria-label="Booking records pages"><button type="button" disabled={page===1} onClick={()=>set(page-1)}>Previous page</button><span role="status">Page {page}</span><button type="button" disabled={!d.more} onClick={()=>set(page+1)}>Next page</button></nav></>}</Load></>
 }

@@ -29,13 +29,22 @@ module.exports = function createApp(adapters={}) {
   app.use(express.urlencoded({extended:false,limit:'1mb'}));
   app.use(guard);
   app.use(require('./config/passport').initialize());
-  const limit = max => rateLimit({windowMs:900000,max,standardHeaders:true,legacyHeaders:false});
+  // Every visitor reaches this server through the website's proxy, so the last
+  // address is shared by all of them. Count each visitor by the first address
+  // in the chain. That one can be faked by calling the server directly, so a
+  // second, higher limit still counts the address that really connected.
+  const visitor = req => {
+    const first = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    return rateLimit.ipKeyGenerator(require('node:net').isIP(first) ? first : req.ip || 'unknown');
+  };
+  const windowed = (max, keyGenerator) => rateLimit({windowMs:900000,max,standardHeaders:true,legacyHeaders:false,...(keyGenerator && {keyGenerator})});
+  const limit = max => [windowed(max*10),windowed(max,visitor)];
   app.get('/',(req,res)=>res.json({success:true,health:'/api/health'}));
   // Starts a sleeping free server by a normal page visit (client/src/wake.js).
   app.get('/api/wake',(req,res)=>res.redirect(302,settings.origins[0]));
   app.get('/api/health',(req,res)=>res.json({success:true}));
   app.use('/api/contact',limit(12));
-  app.use('/api',limit(300));
+  app.use('/api',limit(600));
   app.use(['/api/auth/login','/api/v2/auth/login','/api/auth/forgot-password','/api/v2/auth/forgot-password',
     '/api/auth/phone-login','/api/v2/auth/phone-login','/api/auth/reset-password','/api/v2/auth/reset-password'],
     rateLimit({windowMs:900000,max:10,keyGenerator:req=>{
